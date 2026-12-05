@@ -21,7 +21,6 @@ from PyQt5.QtWidgets import (
 )
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
-from matplotlib.lines import Line2D
 
 from sigmt.utils.edi import edi_ops
 
@@ -120,11 +119,9 @@ def plot_off_diagonal(frequency_data: pd.DataFrame, figure: Figure) -> None:
     resistivity_axis, phase_axis = figure.subplots(nrows=2, sharex=True)
     groups = frequency_data.groupby(by="source_id", sort=False)
     colors = sns.color_palette(palette="husl", n_colors=groups.ngroups)
-    source_handles = []
     components = (("zxy", "s"), ("zyx", "o"))
-    for (source_id, rows), color in zip(groups, colors):
+    for (_, rows), color in zip(groups, colors):
         frequency = rows["frequency_hz"].to_numpy()
-        has_points = False
         for component, marker in components:
             real = rows[f"{component}_r"].to_numpy()
             imag = rows[f"{component}_i"].to_numpy()
@@ -144,11 +141,6 @@ def plot_off_diagonal(frequency_data: pd.DataFrame, figure: Figure) -> None:
             )
             resistivity_axis.scatter(x=x, y=resistivity, color=color, marker=marker)
             phase_axis.scatter(x=x, y=phase, color=color, marker=marker)
-            has_points = True
-        if has_points:
-            source_handles.append(
-                Line2D(xdata=[], ydata=[], color=color, linewidth=3, label=source_id)
-            )
 
     phase_axis.set_xscale("log")
     phase_axis.invert_xaxis()
@@ -159,17 +151,7 @@ def plot_off_diagonal(frequency_data: pd.DataFrame, figure: Figure) -> None:
     for axis in (resistivity_axis, phase_axis):
         axis.grid(which="both", linewidth=0.4)
 
-    if source_handles:
-        resistivity_axis.legend(handles=source_handles)
-        component_handles = [
-            Line2D(
-                xdata=[], ydata=[], color="0.25", marker=marker, linestyle="none",
-                label=component.capitalize(),
-            )
-            for component, marker in components
-        ]
-        phase_axis.legend(handles=component_handles)
-    else:
+    if not resistivity_axis.collections:
         resistivity_axis.text(
             x=0.5, y=0.5, s="No Zxy or Zyx data to plot",
             transform=resistivity_axis.transAxes, ha="center", va="center",
