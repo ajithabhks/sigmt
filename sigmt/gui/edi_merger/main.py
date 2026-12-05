@@ -21,7 +21,9 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from matplotlib.backend_bases import MouseButton, MouseEvent
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.collections import PathCollection
 from matplotlib.figure import Figure
 
 from sigmt.utils.edi import edi_ops
@@ -108,7 +110,7 @@ def load_edi_files(file_paths: List[str]) -> Tuple[pd.DataFrame, Dict[str, EDISo
 
 def plot_sounding_curves(
     frequency_data: pd.DataFrame, figure: Figure, components: Tuple[str, str],
-) -> None:
+) -> Dict[PathCollection, Tuple[np.ndarray, np.ndarray]]:
     """
     Plot the selected impedance or tipper pair for the loaded EDI sources.
 
@@ -118,15 +120,17 @@ def plot_sounding_curves(
     :type figure: Figure
     :param components: Pair of response column prefixes to display.
     :type components: Tuple[str, str]
-    :return: None
-    :rtype: NoneType
+    :return: Original row IDs and offsets for each scatter collection.
+    :rtype: Dict[PathCollection, Tuple[np.ndarray, np.ndarray]]
 
     """
     top_axis, bottom_axis = figure.subplots(nrows=2, sharex=True)
     is_tipper = components == ("tzx", "tzy")
     groups = frequency_data.groupby(by="source_id", sort=False)
     colors = sns.color_palette(palette="husl", n_colors=groups.ngroups)
+    scatter_rows = {}
     for (_, rows), color in zip(groups, colors):
+        row_ids = rows.index.to_numpy()
         frequency = rows["frequency_hz"].to_numpy()
         valid_frequency = np.isfinite(frequency) & (frequency > 0)
         for component, marker in zip(components, ("s", "o")):
@@ -136,9 +140,10 @@ def plot_sounding_curves(
                 for axis, values in ((top_axis, real), (bottom_axis, imag)):
                     valid = valid_frequency & np.isfinite(values)
                     if valid.any():
-                        axis.scatter(
+                        scatter = axis.scatter(
                             x=frequency[valid], y=values[valid], color=color, marker=marker
                         )
+                        scatter_rows[scatter] = row_ids[valid]
                 continue
 
             complete = valid_frequency & np.isfinite(real) & np.isfinite(imag)
@@ -154,8 +159,9 @@ def plot_sounding_curves(
             resistivity, phase = get_res_phase(
                 frequency_hz=x, real=real, imag=imag
             )
-            top_axis.scatter(x=x, y=resistivity, color=color, marker=marker)
-            bottom_axis.scatter(x=x, y=phase, color=color, marker=marker)
+            top_scatter = top_axis.scatter(x=x, y=resistivity, color=color, marker=marker)
+            bottom_scatter = bottom_axis.scatter(x=x, y=phase, color=color, marker=marker)
+            scatter_rows[top_scatter] = scatter_rows[bottom_scatter] = row_ids[complete]
 
     bottom_axis.set_xscale("log")
     bottom_axis.invert_xaxis()
@@ -170,11 +176,14 @@ def plot_sounding_curves(
     for axis in (top_axis, bottom_axis):
         axis.grid(which="both", linewidth=0.4)
 
-    if not (top_axis.collections or bottom_axis.collections):
+    if not scatter_rows:
         top_axis.text(
             x=0.5, y=0.5, s="No data for the selected components",
             transform=top_axis.transAxes, ha="center", va="center",
         )
+
+    # Save the original offsets and their row IDs so undo can restore hidden points.
+    return {scatter: (rows, scatter.get_offsets().copy()) for scatter, rows in scatter_rows.items()}
 
 
 class EDIMergerWindow(QMainWindow):
@@ -203,6 +212,9 @@ class EDIMergerWindow(QMainWindow):
         self.resize(width, height)
         self.data = pd.DataFrame()
         self.sources: Dict[str, EDISource] = {}
+        # Each component pair has its own ordered list of exclusions for undo.
+        self.excluded_rows: Dict[Tuple[str, str], List[int]] = {}
+        self.plot_points: Dict[PathCollection, Tuple[np.ndarray, np.ndarray]] = {}
 
         file_menu = self.menuBar().addMenu("&File")
         select_action = file_menu.addAction("Select EDI Files…")
@@ -226,13 +238,19 @@ class EDIMergerWindow(QMainWindow):
         self.component_selector.currentIndexChanged.connect(self.show_sounding_curves)
         component_label = QLabel("Sounding curve components")
         component_label.setBuddy(self.component_selector)
+        self.undo_button = QPushButton("Undo")
+        self.undo_button.setEnabled(False)
+        self.undo_button.setToolTip("Restore the last exclusion in this view (or right-click).")
+        self.undo_button.clicked.connect(self.undo_point_exclusion)
         component_layout = QHBoxLayout()
         component_layout.addWidget(component_label)
         component_layout.addWidget(self.component_selector)
+        component_layout.addWidget(self.undo_button)
         component_layout.addStretch()
         layout.addLayout(component_layout)
         self.figure = Figure(tight_layout=True)
         self.canvas = FigureCanvasQTAgg(figure=self.figure)
+        self.canvas.mpl_connect("button_press_event", self.on_plot_click)
         self.canvas.setFocusPolicy(Qt.StrongFocus)
         self.plot_toolbar = NavigationToolbar2QT(canvas=self.canvas, parent=plot_panel)
         self.plot_prompt = QLabel("Select EDI files to view sounding curves.")
@@ -272,6 +290,8 @@ class EDIMergerWindow(QMainWindow):
 
         self.data = data
         self.sources = sources
+        # A new selection has new row IDs, so the previous edits no longer apply.
+        self.excluded_rows.clear()
         self.statusBar().showMessage(
             f"Loaded {len(sources)} EDI file(s) and {len(data)} frequency rows"
         )
@@ -288,8 +308,9 @@ class EDIMergerWindow(QMainWindow):
         :rtype: NoneType
 
         """
-        self.figure.clear()
-        plot_sounding_curves(
+        for axis in self.figure.axes:
+            axis.remove()
+        self.plot_points = plot_sounding_curves(
             frequency_data=self.data,
             figure=self.figure,
             components=self.component_selector.currentData(),
@@ -298,6 +319,88 @@ class EDIMergerWindow(QMainWindow):
         self.plot_prompt.hide()
         self.plot_toolbar.show()
         self.canvas.show()
+        self.update_visible_points()
+
+    def on_plot_click(self, event: MouseEvent) -> None:
+        """
+        Exclude a source row with left-click or undo an exclusion with right-click.
+
+        :param event: Matplotlib mouse event from the sounding curves canvas.
+        :type event: MouseEvent
+        :return: None
+        :rtype: NoneType
+
+        """
+        # Leave mouse events to pan or zoom while either toolbar mode is active.
+        # Ignore the second click of a double-click so it cannot apply another edit.
+        if event.dblclick or self.plot_toolbar.mode:
+            return
+
+        # Right-click undoes the last edit in this view. Only left-click can hide a point.
+        if event.button == MouseButton.RIGHT:
+            self.undo_point_exclusion()
+            return
+        if event.button != MouseButton.LEFT:
+            return
+
+        # Use the component codes from the dropdown to look up this view's history.
+        pair = self.component_selector.currentData()
+        excluded = self.excluded_rows.get(pair, [])
+        closest_row = None
+        # Start at infinity so the first point within the click radius becomes a candidate.
+        closest_distance = float("inf")
+        for scatter, (row_ids, _) in self.plot_points.items():
+            if scatter.axes is not event.inaxes:
+                continue
+            hit, details = scatter.contains(event)
+            if not hit:
+                continue
+
+            # Scatter indices refer to visible offsets after filtering excluded rows.
+            indices = details["ind"]
+            offsets = scatter.get_offsets()[indices]
+            # Compare distances in screen pixels because the two axes use different scales.
+            pixels = scatter.get_offset_transform().transform(offsets)
+            distances = ((pixels - (event.x, event.y)) ** 2).sum(axis=1)
+            nearest = distances.argmin()
+            if distances[nearest] < closest_distance:
+                closest_distance = distances[nearest]
+                visible_rows = row_ids[~np.isin(element=row_ids, test_elements=excluded)]
+                closest_row = int(visible_rows[indices[nearest]])
+
+        # A single click can hit several markers. Exclude only the closest source row.
+        if closest_row is not None:
+            self.excluded_rows.setdefault(pair, []).append(closest_row)
+            self.update_visible_points()
+
+    def undo_point_exclusion(self) -> None:
+        """
+        Restore the most recent exclusion for the selected component pair.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        excluded = self.excluded_rows.get(self.component_selector.currentData())
+        if excluded:
+            excluded.pop()
+            self.update_visible_points()
+
+    def update_visible_points(self) -> None:
+        """
+        Apply the active pair's exclusions without changing the plot limits.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        pair = self.component_selector.currentData()
+        excluded = self.excluded_rows.get(pair, [])
+        # Filter the saved offsets without changing the DataFrame or resetting the zoom.
+        for scatter, (row_ids, offsets) in self.plot_points.items():
+            visible = ~np.isin(element=row_ids, test_elements=excluded)
+            scatter.set_offsets(offsets[visible])
+        self.undo_button.setEnabled(bool(excluded))
         self.canvas.draw_idle()
 
     def show_loaded_edi_files(self) -> None:
