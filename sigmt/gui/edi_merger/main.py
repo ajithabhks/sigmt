@@ -4,13 +4,17 @@ from PyQt5.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
 
 
 class EDIMergerWindow(QWidget):
-    """Main window for the standalone EDI Merger."""
+    """
+    Main window for the standalone EDI Merger.
+    """
 
     def __init__(self) -> None:
-        """Create the window and its three workflow buttons.
+        """
+        Create the window and its three workflow buttons.
 
-        :return: None.
+        :return: None
         :rtype: None
+
         """
         super().__init__()
         self.setWindowTitle("EDI Merger")
@@ -24,10 +28,12 @@ class EDIMergerWindow(QWidget):
 
 
 def main() -> int:
-    """Open the EDI Merger and run the Qt event loop.
+    """
+    Open the EDI Merger and run the Qt event loop.
 
     :return: Exit status from the Qt event loop.
     :rtype: int
+
     """
     app = QApplication(sys.argv)
     window = EDIMergerWindow()
