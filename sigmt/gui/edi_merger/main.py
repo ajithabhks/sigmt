@@ -238,10 +238,14 @@ class EDIMergerWindow(QMainWindow):
         self.component_selector.currentIndexChanged.connect(self.show_sounding_curves)
         component_label = QLabel("Sounding curve components")
         component_label.setBuddy(self.component_selector)
+        self.edit_button = QPushButton("Start Editing")
+        self.edit_button.setCheckable(True)
+        self.edit_button.setEnabled(False)
         self.undo_button = QPushButton("Undo")
         self.undo_button.setEnabled(False)
         self.undo_button.setToolTip("Restore the last exclusion in this view (or right-click).")
         self.undo_button.clicked.connect(self.undo_point_exclusion)
+        self.edit_button.toggled.connect(self.update_editing_controls)
         self.reset_axis_button = QPushButton("Reset Axis")
         self.reset_axis_button.setEnabled(False)
         self.reset_axis_button.setToolTip("Fit both panels to the visible points.")
@@ -249,6 +253,7 @@ class EDIMergerWindow(QMainWindow):
         component_layout = QHBoxLayout()
         component_layout.addWidget(component_label)
         component_layout.addWidget(self.component_selector)
+        component_layout.addWidget(self.edit_button)
         component_layout.addWidget(self.undo_button)
         component_layout.addWidget(self.reset_axis_button)
         component_layout.addStretch()
@@ -297,11 +302,13 @@ class EDIMergerWindow(QMainWindow):
         self.sources = sources
         # A new selection has new row IDs, so the previous edits no longer apply.
         self.excluded_rows.clear()
+        self.edit_button.setChecked(False)
         self.statusBar().showMessage(
             f"Loaded {len(sources)} EDI file(s) and {len(data)} frequency rows"
         )
         self.show_loaded_files_button.setEnabled(True)
         self.component_selector.setEnabled(True)
+        self.edit_button.setEnabled(True)
         self.reset_axis_button.setEnabled(True)
         self.show_sounding_curves()
         self.canvas.setFocus()
@@ -337,6 +344,9 @@ class EDIMergerWindow(QMainWindow):
         :rtype: NoneType
 
         """
+        if not self.edit_button.isChecked():
+            return
+
         # Leave mouse events to pan or zoom while either toolbar mode is active.
         # Ignore the second click of a double-click so it cannot apply another edit.
         if event.dblclick or self.plot_toolbar.mode:
@@ -388,7 +398,7 @@ class EDIMergerWindow(QMainWindow):
 
         """
         excluded = self.excluded_rows.get(self.component_selector.currentData())
-        if excluded:
+        if self.edit_button.isChecked() and excluded:
             excluded.pop()
             self.update_visible_points()
             self.reset_axis_limits()
@@ -407,8 +417,21 @@ class EDIMergerWindow(QMainWindow):
         for scatter, (row_ids, offsets) in self.plot_points.items():
             visible = ~np.isin(element=row_ids, test_elements=excluded)
             scatter.set_offsets(offsets[visible])
-        self.undo_button.setEnabled(bool(excluded))
+        self.update_editing_controls()
         self.canvas.draw_idle()
+
+    def update_editing_controls(self) -> None:
+        """
+        Show the current editing mode and enable undo when this view has an exclusion.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        editing = self.edit_button.isChecked()
+        pair = self.component_selector.currentData()
+        self.edit_button.setText("End Editing" if editing else "Start Editing")
+        self.undo_button.setEnabled(editing and bool(self.excluded_rows.get(pair)))
 
     def reset_axis_limits(self) -> None:
         """
