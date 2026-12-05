@@ -5,7 +5,16 @@ from typing import Dict, List, Tuple
 
 import pandas as pd
 from PyQt5.QtWidgets import (
-    QApplication, QFileDialog, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QApplication,
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
 )
 
 from sigmt.utils.edi import edi_ops
@@ -112,7 +121,14 @@ class EDIMergerWindow(QWidget):
         layout.addWidget(QPushButton("Edit Sounding Curves"))
         layout.addWidget(QPushButton("Save EDI File"))
         self.load_status = QLabel("No EDI files loaded")
-        layout.addWidget(self.load_status)
+        self.load_status.setWordWrap(True)
+        self.show_loaded_files_button = QPushButton("Show Loaded EDI Files")
+        self.show_loaded_files_button.setEnabled(False)
+        self.show_loaded_files_button.clicked.connect(self.show_loaded_edi_files)
+        status_layout = QHBoxLayout()
+        status_layout.addWidget(self.load_status, stretch=1)
+        status_layout.addWidget(self.show_loaded_files_button)
+        layout.addLayout(status_layout)
 
     def select_edi_files(self) -> None:
         """
@@ -139,6 +155,25 @@ class EDIMergerWindow(QWidget):
         self.load_status.setText(
             f"Loaded {len(sources)} EDI file(s) and {len(data)} frequency rows"
         )
+        self.show_loaded_files_button.setEnabled(True)
+
+    def show_loaded_edi_files(self) -> None:
+        """
+        Display the names of the EDI files in the current selection.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        dialog = QDialog(parent=self)
+        dialog.setWindowTitle("Loaded EDI Files")
+        dialog.resize(320, 240)
+        file_list = QListWidget(parent=dialog)
+        file_list.addItems(list(self.sources))
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(file_list)
+        dialog.exec_()
+        dialog.deleteLater()
 
 
 def main() -> int:
