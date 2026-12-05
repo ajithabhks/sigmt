@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDialogButtonBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -35,9 +36,11 @@ from sigmt.utils.edi import edi_ops
 if __package__:
     from .calculations import get_res_phase
     from .data_checks import find_duplicate_frequencies
+    from .edi_export import prepare_export_data, write_merged_edi
 else:
     from calculations import get_res_phase
     from data_checks import find_duplicate_frequencies
+    from edi_export import prepare_export_data, write_merged_edi
 
 
 @dataclass
@@ -244,8 +247,9 @@ class EDIMergerWindow(QMainWindow):
         file_menu = self.menuBar().addMenu("&File")
         select_action = file_menu.addAction("Select EDI Files…")
         select_action.triggered.connect(self.select_edi_files)
-        export_action = file_menu.addAction("Export EDI File…")
-        export_action.setEnabled(False)
+        self.export_action = file_menu.addAction("Export EDI File…")
+        self.export_action.setEnabled(False)
+        self.export_action.triggered.connect(self.export_edi_file)
         file_menu.addSeparator()
         exit_action = file_menu.addAction("E&xit")
         exit_action.setShortcut("Ctrl+Q")
@@ -345,12 +349,56 @@ class EDIMergerWindow(QMainWindow):
             f"Loaded {len(sources)} EDI file(s) and {len(data)} frequency rows"
         )
         self.show_loaded_files_button.setEnabled(True)
+        self.export_action.setEnabled(True)
         self.component_selector.setEnabled(True)
         self.edit_button.setEnabled(True)
         self.individual_components.setEnabled(True)
         self.reset_axis_button.setEnabled(True)
         self.show_sounding_curves()
         self.canvas.setFocus()
+
+    def export_edi_file(self) -> None:
+        """
+        Verify every component and save the merged responses to an EDI file.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        data, duplicates = prepare_export_data(data=self.data, excluded_by_pair=self.excluded_rows)
+        if duplicates:
+            if not self.show_duplicate_table(
+                title="Duplicate Frequencies Before Export", rows=duplicates, allow_export=True
+            ):
+                return
+            data, _ = prepare_export_data(
+                data=self.data, excluded_by_pair=self.excluded_rows, keep_first_duplicate=True
+            )
+        if data is None or data.empty:
+            QMessageBox.information(self, "Export EDI File", "There are no retained responses.")
+            return
+
+        dialog = QFileDialog(parent=self)
+        dialog.setWindowTitle("Export EDI File")
+        dialog.setAcceptMode(QFileDialog.AcceptSave)
+        dialog.setNameFilter("EDI Files (*.edi)")
+        dialog.setDefaultSuffix("edi")
+        accepted = dialog.exec_() == QDialog.Accepted
+        paths = dialog.selectedFiles()
+        dialog.deleteLater()
+        if not accepted or not paths:
+            return
+
+        destination = Path(paths[0])
+        sources = list(self.sources.values())
+        # Prefer the first five-HMEAS template, falling back to the last loaded source.
+        source = next((source for source in sources if source.hmeas_count == 5), sources[-1])
+        try:
+            write_merged_edi(path=destination, data=data, header_lines=source.header_lines)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, "Could not export EDI file", str(error))
+            return
+        self.statusBar().showMessage(f"Exported {destination.name}", 5000)
 
     def show_sounding_curves(self) -> None:
         """
@@ -589,7 +637,24 @@ class EDIMergerWindow(QMainWindow):
                 self, title, "No duplicates among the retained values in this view."
             )
             return
+        self.show_duplicate_table(title=title, rows=self.duplicate_frequencies)
 
+    def show_duplicate_table(
+        self, title: str, rows: List[Tuple[float, str, int]], allow_export: bool = False,
+    ) -> bool:
+        """
+        Display a list of duplicate frequencies and components.
+
+        :param title: Title for the duplicate frequencies dialog.
+        :type title: str
+        :param rows: Frequency, component, and estimate count for each duplicate.
+        :type rows: List[Tuple[float, str, int]]
+        :param allow_export: Whether to offer the option to continue with export.
+        :type allow_export: bool
+        :return: True if the user chose Export Anyway.
+        :rtype: bool
+
+        """
         dialog = QDialog(parent=self)
         dialog.setWindowTitle(title)
         dialog.resize(420, 280)
@@ -597,8 +662,8 @@ class EDIMergerWindow(QMainWindow):
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.setColumnCount(3)
         table.setHorizontalHeaderLabels(["Frequency (Hz)", "Component", "Estimates"])
-        table.setRowCount(len(self.duplicate_frequencies))
-        for row, (frequency, component, count) in enumerate(self.duplicate_frequencies):
+        table.setRowCount(len(rows))
+        for row, (frequency, component, count) in enumerate(rows):
             table.setItem(row, 0, QTableWidgetItem(str(frequency)))
             table.setItem(row, 1, QTableWidgetItem(component.capitalize()))
             table.setItem(row, 2, QTableWidgetItem(str(count)))
@@ -606,8 +671,25 @@ class EDIMergerWindow(QMainWindow):
         table.horizontalHeader().setStretchLastSection(True)
         layout = QVBoxLayout(dialog)
         layout.addWidget(table)
-        dialog.exec_()
+        if allow_export:
+            explanation = QLabel(
+                "Export Anyway keeps the first retained estimate in load order "
+                "for each frequency and component."
+            )
+            explanation.setWordWrap(True)
+            layout.addWidget(explanation)
+            buttons = QDialogButtonBox(QDialogButtonBox.Cancel, parent=dialog)
+            export_button = buttons.addButton("Export Anyway", QDialogButtonBox.AcceptRole)
+            export_button.setAutoDefault(False)
+            cancel_button = buttons.button(QDialogButtonBox.Cancel)
+            cancel_button.setDefault(True)
+            cancel_button.setFocus()
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            layout.addWidget(buttons)
+        result = dialog.exec_()
         dialog.deleteLater()
+        return allow_export and result == QDialog.Accepted
 
 
 def main() -> int:
