@@ -279,6 +279,7 @@ class EDIMergerWindow(QMainWindow):
         self.reset_axis_button.clicked.connect(self.reset_axis_limits)
         self.duplicates_button = QPushButton("Check duplicates")
         self.duplicates_button.setEnabled(False)
+        self.duplicates_button.setToolTip("Show duplicate frequencies for the selected pair.")
         self.duplicates_button.clicked.connect(self.show_duplicate_frequencies)
         component_layout = QHBoxLayout()
         component_layout.addWidget(component_label)
@@ -344,7 +345,6 @@ class EDIMergerWindow(QMainWindow):
         self.individual_components.setEnabled(True)
         self.reset_axis_button.setEnabled(True)
         self.show_sounding_curves()
-        self.update_duplicate_status()
         self.canvas.setFocus()
 
     def show_sounding_curves(self) -> None:
@@ -426,7 +426,6 @@ class EDIMergerWindow(QMainWindow):
             components = (component,) if self.individual_components.isChecked() else pair
             self.excluded_rows.setdefault(pair, []).append((row_id, components))
             self.update_visible_points()
-            self.update_duplicate_status()
 
     def get_component_exclusions(self, pair: Tuple[str, str]) -> Dict[str, List[int]]:
         """
@@ -457,7 +456,6 @@ class EDIMergerWindow(QMainWindow):
         if self.edit_button.isChecked() and excluded:
             excluded.pop()
             self.update_visible_points()
-            self.update_duplicate_status()
             self.reset_axis_limits()
 
     def update_visible_points(self) -> None:
@@ -476,6 +474,7 @@ class EDIMergerWindow(QMainWindow):
             visible = ~np.isin(element=points.row_ids, test_elements=hidden)
             scatter.set_offsets(points.offsets[visible])
         self.update_editing_controls()
+        self.update_duplicate_status()
         self.canvas.draw_idle()
 
     def update_editing_controls(self) -> None:
@@ -535,16 +534,14 @@ class EDIMergerWindow(QMainWindow):
 
     def update_duplicate_status(self) -> None:
         """
-        Refresh the duplicate frequency indicator across all component pairs.
+        Refresh the duplicate frequency indicator for the selected component pair.
 
         :return: None
         :rtype: NoneType
 
         """
-        excluded = {}
-        for index in range(self.component_selector.count()):
-            pair = self.component_selector.itemData(index)
-            excluded.update(self.get_component_exclusions(pair=pair))
+        pair = self.component_selector.currentData()
+        excluded = self.get_component_exclusions(pair=pair)
         self.duplicate_frequencies = find_duplicate_frequencies(
             data=self.data, excluded_by_component=excluded
         )
@@ -560,20 +557,21 @@ class EDIMergerWindow(QMainWindow):
 
     def show_duplicate_frequencies(self) -> None:
         """
-        Show the frequencies and components with multiple retained estimates.
+        Show the frequencies with multiple retained estimates in the selected pair.
 
         :return: None
         :rtype: NoneType
 
         """
+        title = f"Duplicate Frequencies — {self.component_selector.currentText()}"
         if not self.duplicate_frequencies:
             QMessageBox.information(
-                self, "Duplicate Frequencies", "No duplicates among the retained values."
+                self, title, "No duplicates among the retained values in this view."
             )
             return
 
         dialog = QDialog(parent=self)
-        dialog.setWindowTitle("Duplicate Frequencies")
+        dialog.setWindowTitle(title)
         dialog.resize(420, 280)
         table = QTableWidget(parent=dialog)
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
