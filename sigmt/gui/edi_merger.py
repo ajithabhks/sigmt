@@ -112,6 +112,7 @@ class EDIMerger(QWidget):
             )
             self.get_res_phase()
             if 5 in self.hmeas:
+                # one of EDIs got 5 hmeas, edi header part is filled with it
                 indices_of_5 = [index for index, value in enumerate(self.hmeas) if value == 5]
                 self.edi_cont, data_temp, hmeas_temp = edi_ops.read_edi(
                     self.edi_files[indices_of_5[0]])
