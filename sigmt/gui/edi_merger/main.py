@@ -9,8 +9,10 @@ import seaborn as sns
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QApplication,
+    QComboBox,
     QDialog,
     QFileDialog,
+    QHBoxLayout,
     QLabel,
     QListWidget,
     QMainWindow,
@@ -104,29 +106,42 @@ def load_edi_files(file_paths: List[str]) -> Tuple[pd.DataFrame, Dict[str, EDISo
     return data, sources
 
 
-def plot_off_diagonal(frequency_data: pd.DataFrame, figure: Figure) -> None:
+def plot_sounding_curves(
+    frequency_data: pd.DataFrame, figure: Figure, components: Tuple[str, str],
+) -> None:
     """
-    Plot XY and YX apparent resistivity and phase for the loaded EDI sources.
+    Plot the selected impedance or tipper pair for the loaded EDI sources.
 
     :param frequency_data: Response table from the EDI loader.
     :type frequency_data: pd.DataFrame
     :param figure: Matplotlib figure embedded in the sounding curves window.
     :type figure: Figure
+    :param components: Pair of response column prefixes to display.
+    :type components: Tuple[str, str]
     :return: None
     :rtype: NoneType
 
     """
-    resistivity_axis, phase_axis = figure.subplots(nrows=2, sharex=True)
+    top_axis, bottom_axis = figure.subplots(nrows=2, sharex=True)
+    is_tipper = components == ("tzx", "tzy")
     groups = frequency_data.groupby(by="source_id", sort=False)
     colors = sns.color_palette(palette="husl", n_colors=groups.ngroups)
-    components = (("zxy", "s"), ("zyx", "o"))
     for (_, rows), color in zip(groups, colors):
         frequency = rows["frequency_hz"].to_numpy()
-        for component, marker in components:
+        valid_frequency = np.isfinite(frequency) & (frequency > 0)
+        for component, marker in zip(components, ("s", "o")):
             real = rows[f"{component}_r"].to_numpy()
             imag = rows[f"{component}_i"].to_numpy()
-            complete = np.isfinite(frequency) & (frequency > 0)
-            complete &= np.isfinite(real) & np.isfinite(imag)
+            if is_tipper:
+                for axis, values in ((top_axis, real), (bottom_axis, imag)):
+                    valid = valid_frequency & np.isfinite(values)
+                    if valid.any():
+                        axis.scatter(
+                            x=frequency[valid], y=values[valid], color=color, marker=marker
+                        )
+                continue
+
+            complete = valid_frequency & np.isfinite(real) & np.isfinite(imag)
             complete &= (real != 0) | (imag != 0)
             if not complete.any():
                 continue
@@ -139,22 +154,26 @@ def plot_off_diagonal(frequency_data: pd.DataFrame, figure: Figure) -> None:
             resistivity, phase = get_res_phase(
                 frequency_hz=x, real=real, imag=imag
             )
-            resistivity_axis.scatter(x=x, y=resistivity, color=color, marker=marker)
-            phase_axis.scatter(x=x, y=phase, color=color, marker=marker)
+            top_axis.scatter(x=x, y=resistivity, color=color, marker=marker)
+            bottom_axis.scatter(x=x, y=phase, color=color, marker=marker)
 
-    phase_axis.set_xscale("log")
-    phase_axis.invert_xaxis()
-    resistivity_axis.set_yscale("log")
-    resistivity_axis.set_ylabel("Apparent resistivity (Ω·m)")
-    phase_axis.set_ylabel("Phase (°)")
-    phase_axis.set_xlabel("Frequency (Hz)")
-    for axis in (resistivity_axis, phase_axis):
+    bottom_axis.set_xscale("log")
+    bottom_axis.invert_xaxis()
+    bottom_axis.set_xlabel("Frequency (Hz)")
+    if is_tipper:
+        top_axis.set_ylabel("Real tipper")
+        bottom_axis.set_ylabel("Imaginary tipper")
+    else:
+        top_axis.set_yscale("log")
+        top_axis.set_ylabel("Apparent resistivity (Ω·m)")
+        bottom_axis.set_ylabel("Phase (°)")
+    for axis in (top_axis, bottom_axis):
         axis.grid(which="both", linewidth=0.4)
 
-    if not resistivity_axis.collections:
-        resistivity_axis.text(
-            x=0.5, y=0.5, s="No Zxy or Zyx data to plot",
-            transform=resistivity_axis.transAxes, ha="center", va="center",
+    if not (top_axis.collections or bottom_axis.collections):
+        top_axis.text(
+            x=0.5, y=0.5, s="No data for the selected components",
+            transform=top_axis.transAxes, ha="center", va="center",
         )
 
 
@@ -198,6 +217,20 @@ class EDIMergerWindow(QMainWindow):
         plot_panel = QWidget(parent=self)
         self.setCentralWidget(plot_panel)
         layout = QVBoxLayout(plot_panel)
+        self.component_selector = QComboBox(parent=plot_panel)
+        self.component_selector.setAccessibleName("Sounding curve components")
+        self.component_selector.addItem("Zxy–Zyx", userData=("zxy", "zyx"))
+        self.component_selector.addItem("Zxx–Zyy", userData=("zxx", "zyy"))
+        self.component_selector.addItem("Tzx–Tzy", userData=("tzx", "tzy"))
+        self.component_selector.setEnabled(False)
+        self.component_selector.currentIndexChanged.connect(self.show_sounding_curves)
+        component_label = QLabel("Sounding curve components")
+        component_label.setBuddy(self.component_selector)
+        component_layout = QHBoxLayout()
+        component_layout.addWidget(component_label)
+        component_layout.addWidget(self.component_selector)
+        component_layout.addStretch()
+        layout.addLayout(component_layout)
         self.figure = Figure(tight_layout=True)
         self.canvas = FigureCanvasQTAgg(figure=self.figure)
         self.canvas.setFocusPolicy(Qt.StrongFocus)
@@ -243,23 +276,28 @@ class EDIMergerWindow(QMainWindow):
             f"Loaded {len(sources)} EDI file(s) and {len(data)} frequency rows"
         )
         self.show_loaded_files_button.setEnabled(True)
+        self.component_selector.setEnabled(True)
         self.show_sounding_curves()
+        self.canvas.setFocus()
 
     def show_sounding_curves(self) -> None:
         """
-        Draw the Zxy-Zyx sounding curves in the main window.
+        Draw the selected sounding curves in the main window.
 
         :return: None
         :rtype: NoneType
 
         """
         self.figure.clear()
-        plot_off_diagonal(frequency_data=self.data, figure=self.figure)
+        plot_sounding_curves(
+            frequency_data=self.data,
+            figure=self.figure,
+            components=self.component_selector.currentData(),
+        )
         self.plot_toolbar.update()
         self.plot_prompt.hide()
         self.plot_toolbar.show()
         self.canvas.show()
-        self.canvas.setFocus()
         self.canvas.draw_idle()
 
     def show_loaded_edi_files(self) -> None:
