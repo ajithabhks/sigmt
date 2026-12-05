@@ -8,6 +8,7 @@ import pandas as pd
 import seaborn as sns
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QCheckBox,
     QComboBox,
@@ -19,6 +20,8 @@ from PyQt5.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -31,8 +34,10 @@ from sigmt.utils.edi import edi_ops
 
 if __package__:
     from .calculations import get_res_phase
+    from .data_checks import find_duplicate_frequencies
 else:
     from calculations import get_res_phase
+    from data_checks import find_duplicate_frequencies
 
 
 @dataclass
@@ -234,6 +239,7 @@ class EDIMergerWindow(QMainWindow):
         # Each click records one row ID and the affected components for undo.
         self.excluded_rows: Dict[Tuple[str, str], List[Tuple[int, Tuple[str, ...]]]] = {}
         self.plot_points: Dict[PathCollection, ScatterPoints] = {}
+        self.duplicate_frequencies: List[Tuple[float, str, int]] = []
 
         file_menu = self.menuBar().addMenu("&File")
         select_action = file_menu.addAction("Select EDI Files…")
@@ -271,6 +277,9 @@ class EDIMergerWindow(QMainWindow):
         self.reset_axis_button.setEnabled(False)
         self.reset_axis_button.setToolTip("Fit both panels to the visible points.")
         self.reset_axis_button.clicked.connect(self.reset_axis_limits)
+        self.duplicates_button = QPushButton("Check duplicates")
+        self.duplicates_button.setEnabled(False)
+        self.duplicates_button.clicked.connect(self.show_duplicate_frequencies)
         component_layout = QHBoxLayout()
         component_layout.addWidget(component_label)
         component_layout.addWidget(self.component_selector)
@@ -278,6 +287,7 @@ class EDIMergerWindow(QMainWindow):
         component_layout.addWidget(self.individual_components)
         component_layout.addWidget(self.undo_button)
         component_layout.addWidget(self.reset_axis_button)
+        component_layout.addWidget(self.duplicates_button)
         component_layout.addStretch()
         layout.addLayout(component_layout)
         self.figure = Figure(tight_layout=True)
@@ -334,6 +344,7 @@ class EDIMergerWindow(QMainWindow):
         self.individual_components.setEnabled(True)
         self.reset_axis_button.setEnabled(True)
         self.show_sounding_curves()
+        self.update_duplicate_status()
         self.canvas.setFocus()
 
     def show_sounding_curves(self) -> None:
@@ -415,6 +426,7 @@ class EDIMergerWindow(QMainWindow):
             components = (component,) if self.individual_components.isChecked() else pair
             self.excluded_rows.setdefault(pair, []).append((row_id, components))
             self.update_visible_points()
+            self.update_duplicate_status()
 
     def get_component_exclusions(self, pair: Tuple[str, str]) -> Dict[str, List[int]]:
         """
@@ -445,6 +457,7 @@ class EDIMergerWindow(QMainWindow):
         if self.edit_button.isChecked() and excluded:
             excluded.pop()
             self.update_visible_points()
+            self.update_duplicate_status()
             self.reset_axis_limits()
 
     def update_visible_points(self) -> None:
@@ -517,6 +530,64 @@ class EDIMergerWindow(QMainWindow):
         file_list.addItems(list(self.sources))
         layout = QVBoxLayout(dialog)
         layout.addWidget(file_list)
+        dialog.exec_()
+        dialog.deleteLater()
+
+    def update_duplicate_status(self) -> None:
+        """
+        Refresh the duplicate frequency indicator across all component pairs.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        excluded = {}
+        for index in range(self.component_selector.count()):
+            pair = self.component_selector.itemData(index)
+            excluded.update(self.get_component_exclusions(pair=pair))
+        self.duplicate_frequencies = find_duplicate_frequencies(
+            data=self.data, excluded_by_component=excluded
+        )
+        has_duplicates = bool(self.duplicate_frequencies)
+        color = "#b91c1c" if has_duplicates else "#166534"
+        self.duplicates_button.setText("Duplicates exist" if has_duplicates else "No duplicates")
+        self.duplicates_button.setStyleSheet(
+            f"QPushButton {{ background-color: {color}; color: white; "
+            f"border: 1px solid {color}; border-radius: 3px; padding: 3px 8px; }}"
+            "QPushButton:focus { border-color: white; }"
+        )
+        self.duplicates_button.setEnabled(True)
+
+    def show_duplicate_frequencies(self) -> None:
+        """
+        Show the frequencies and components with multiple retained estimates.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        if not self.duplicate_frequencies:
+            QMessageBox.information(
+                self, "Duplicate Frequencies", "No duplicates among the retained values."
+            )
+            return
+
+        dialog = QDialog(parent=self)
+        dialog.setWindowTitle("Duplicate Frequencies")
+        dialog.resize(420, 280)
+        table = QTableWidget(parent=dialog)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setColumnCount(3)
+        table.setHorizontalHeaderLabels(["Frequency (Hz)", "Component", "Estimates"])
+        table.setRowCount(len(self.duplicate_frequencies))
+        for row, (frequency, component, count) in enumerate(self.duplicate_frequencies):
+            table.setItem(row, 0, QTableWidgetItem(str(frequency)))
+            table.setItem(row, 1, QTableWidgetItem(component.capitalize()))
+            table.setItem(row, 2, QTableWidgetItem(str(count)))
+        table.resizeColumnsToContents()
+        table.horizontalHeader().setStretchLastSection(True)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(table)
         dialog.exec_()
         dialog.deleteLater()
 
