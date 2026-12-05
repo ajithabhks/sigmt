@@ -272,6 +272,10 @@ class EDIMergerWindow(QMainWindow):
         self.undo_button.setEnabled(False)
         self.undo_button.setToolTip("Restore the last exclusion in this view (or right-click).")
         self.undo_button.clicked.connect(self.undo_point_exclusion)
+        self.reset_edits_button = QPushButton("Reset All Edits")
+        self.reset_edits_button.setEnabled(False)
+        self.reset_edits_button.setToolTip("Restore every excluded point in the selected pair.")
+        self.reset_edits_button.clicked.connect(self.reset_all_edits)
         self.edit_button.toggled.connect(self.update_editing_controls)
         self.reset_axis_button = QPushButton("Reset Axis")
         self.reset_axis_button.setEnabled(False)
@@ -287,6 +291,7 @@ class EDIMergerWindow(QMainWindow):
         component_layout.addWidget(self.edit_button)
         component_layout.addWidget(self.individual_components)
         component_layout.addWidget(self.undo_button)
+        component_layout.addWidget(self.reset_edits_button)
         component_layout.addWidget(self.reset_axis_button)
         component_layout.addWidget(self.duplicates_button)
         component_layout.addStretch()
@@ -458,6 +463,19 @@ class EDIMergerWindow(QMainWindow):
             self.update_visible_points()
             self.reset_axis_limits()
 
+    def reset_all_edits(self) -> None:
+        """
+        Restore every excluded point and clear undo history for the selected pair.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        pair = self.component_selector.currentData()
+        if self.edit_button.isChecked() and self.excluded_rows.pop(pair, None):
+            self.update_visible_points()
+            self.reset_axis_limits()
+
     def update_visible_points(self) -> None:
         """
         Apply the active pair's exclusions without changing the plot limits.
@@ -479,7 +497,7 @@ class EDIMergerWindow(QMainWindow):
 
     def update_editing_controls(self) -> None:
         """
-        Show the current editing mode and enable undo when this view has an exclusion.
+        Update the editing mode, undo, and reset controls for the selected pair.
 
         :return: None
         :rtype: NoneType
@@ -488,7 +506,9 @@ class EDIMergerWindow(QMainWindow):
         editing = self.edit_button.isChecked()
         pair = self.component_selector.currentData()
         self.edit_button.setText("End Editing" if editing else "Start Editing")
-        self.undo_button.setEnabled(editing and bool(self.excluded_rows.get(pair)))
+        can_restore = editing and bool(self.excluded_rows.get(pair))
+        self.undo_button.setEnabled(can_restore)
+        self.reset_edits_button.setEnabled(can_restore)
 
     def reset_axis_limits(self) -> None:
         """
