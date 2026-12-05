@@ -9,6 +9,7 @@ import seaborn as sns
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
@@ -43,6 +44,17 @@ class EDISource:
     path: Path
     header_lines: List[str]
     hmeas_count: int
+
+
+@dataclass
+class ScatterPoints:
+    """
+    Component, source row IDs, and original coordinates for a scatter collection.
+    """
+
+    component: str
+    row_ids: np.ndarray
+    offsets: np.ndarray
 
 
 def load_edi_files(file_paths: List[str]) -> Tuple[pd.DataFrame, Dict[str, EDISource]]:
@@ -110,7 +122,7 @@ def load_edi_files(file_paths: List[str]) -> Tuple[pd.DataFrame, Dict[str, EDISo
 
 def plot_sounding_curves(
     frequency_data: pd.DataFrame, figure: Figure, components: Tuple[str, str],
-) -> Dict[PathCollection, Tuple[np.ndarray, np.ndarray]]:
+) -> Dict[PathCollection, ScatterPoints]:
     """
     Plot the selected impedance or tipper pair for the loaded EDI sources.
 
@@ -120,8 +132,8 @@ def plot_sounding_curves(
     :type figure: Figure
     :param components: Pair of response column prefixes to display.
     :type components: Tuple[str, str]
-    :return: Original row IDs and offsets for each scatter collection.
-    :rtype: Dict[PathCollection, Tuple[np.ndarray, np.ndarray]]
+    :return: Component, row IDs, and original offsets for each scatter collection.
+    :rtype: Dict[PathCollection, ScatterPoints]
 
     """
     top_axis, bottom_axis = figure.subplots(nrows=2, sharex=True)
@@ -143,7 +155,7 @@ def plot_sounding_curves(
                         scatter = axis.scatter(
                             x=frequency[valid], y=values[valid], color=color, marker=marker
                         )
-                        scatter_rows[scatter] = row_ids[valid]
+                        scatter_rows[scatter] = (component, row_ids[valid])
                 continue
 
             complete = valid_frequency & np.isfinite(real) & np.isfinite(imag)
@@ -161,7 +173,9 @@ def plot_sounding_curves(
             )
             top_scatter = top_axis.scatter(x=x, y=resistivity, color=color, marker=marker)
             bottom_scatter = bottom_axis.scatter(x=x, y=phase, color=color, marker=marker)
-            scatter_rows[top_scatter] = scatter_rows[bottom_scatter] = row_ids[complete]
+            scatter_rows[top_scatter] = scatter_rows[bottom_scatter] = (
+                component, row_ids[complete]
+            )
 
     bottom_axis.set_xscale("log")
     bottom_axis.invert_xaxis()
@@ -183,7 +197,12 @@ def plot_sounding_curves(
         )
 
     # Save the original offsets and their row IDs so undo can restore hidden points.
-    return {scatter: (rows, scatter.get_offsets().copy()) for scatter, rows in scatter_rows.items()}
+    return {
+        scatter: ScatterPoints(
+            component=component, row_ids=rows, offsets=scatter.get_offsets().copy()
+        )
+        for scatter, (component, rows) in scatter_rows.items()
+    }
 
 
 class EDIMergerWindow(QMainWindow):
@@ -212,9 +231,9 @@ class EDIMergerWindow(QMainWindow):
         self.resize(width, height)
         self.data = pd.DataFrame()
         self.sources: Dict[str, EDISource] = {}
-        # Each component pair has its own ordered list of exclusions for undo.
-        self.excluded_rows: Dict[Tuple[str, str], List[int]] = {}
-        self.plot_points: Dict[PathCollection, Tuple[np.ndarray, np.ndarray]] = {}
+        # Each click records one row ID and the affected components for undo.
+        self.excluded_rows: Dict[Tuple[str, str], List[Tuple[int, Tuple[str, ...]]]] = {}
+        self.plot_points: Dict[PathCollection, ScatterPoints] = {}
 
         file_menu = self.menuBar().addMenu("&File")
         select_action = file_menu.addAction("Select EDI Files…")
@@ -241,6 +260,8 @@ class EDIMergerWindow(QMainWindow):
         self.edit_button = QPushButton("Start Editing")
         self.edit_button.setCheckable(True)
         self.edit_button.setEnabled(False)
+        self.individual_components = QCheckBox("Edit individual components")
+        self.individual_components.setEnabled(False)
         self.undo_button = QPushButton("Undo")
         self.undo_button.setEnabled(False)
         self.undo_button.setToolTip("Restore the last exclusion in this view (or right-click).")
@@ -254,6 +275,7 @@ class EDIMergerWindow(QMainWindow):
         component_layout.addWidget(component_label)
         component_layout.addWidget(self.component_selector)
         component_layout.addWidget(self.edit_button)
+        component_layout.addWidget(self.individual_components)
         component_layout.addWidget(self.undo_button)
         component_layout.addWidget(self.reset_axis_button)
         component_layout.addStretch()
@@ -309,6 +331,7 @@ class EDIMergerWindow(QMainWindow):
         self.show_loaded_files_button.setEnabled(True)
         self.component_selector.setEnabled(True)
         self.edit_button.setEnabled(True)
+        self.individual_components.setEnabled(True)
         self.reset_axis_button.setEnabled(True)
         self.show_sounding_curves()
         self.canvas.setFocus()
@@ -336,7 +359,7 @@ class EDIMergerWindow(QMainWindow):
 
     def on_plot_click(self, event: MouseEvent) -> None:
         """
-        Exclude a source row with left-click or undo an exclusion with right-click.
+        Exclude one or both components with left-click or undo with right-click.
 
         :param event: Matplotlib mouse event from the sounding curves canvas.
         :type event: MouseEvent
@@ -361,11 +384,11 @@ class EDIMergerWindow(QMainWindow):
 
         # Use the component codes from the dropdown to look up this view's history.
         pair = self.component_selector.currentData()
-        excluded = self.excluded_rows.get(pair, [])
-        closest_row = None
+        excluded = self.get_component_exclusions(pair=pair)
+        closest_point = None
         # Start at infinity so the first point within the click radius becomes a candidate.
         closest_distance = float("inf")
-        for scatter, (row_ids, _) in self.plot_points.items():
+        for scatter, points in self.plot_points.items():
             if scatter.axes is not event.inaxes:
                 continue
             hit, details = scatter.contains(event)
@@ -381,13 +404,34 @@ class EDIMergerWindow(QMainWindow):
             nearest = distances.argmin()
             if distances[nearest] < closest_distance:
                 closest_distance = distances[nearest]
-                visible_rows = row_ids[~np.isin(element=row_ids, test_elements=excluded)]
-                closest_row = int(visible_rows[indices[nearest]])
+                hidden = excluded[points.component]
+                visible = ~np.isin(element=points.row_ids, test_elements=hidden)
+                row_id = points.row_ids[visible][indices[nearest]]
+                closest_point = (int(row_id), points.component)
 
         # A single click can hit several markers. Exclude only the closest source row.
-        if closest_row is not None:
-            self.excluded_rows.setdefault(pair, []).append(closest_row)
+        if closest_point is not None:
+            row_id, component = closest_point
+            components = (component,) if self.individual_components.isChecked() else pair
+            self.excluded_rows.setdefault(pair, []).append((row_id, components))
             self.update_visible_points()
+
+    def get_component_exclusions(self, pair: Tuple[str, str]) -> Dict[str, List[int]]:
+        """
+        Collect the excluded row IDs for each component in the pair.
+
+        :param pair: Component codes for the active view.
+        :type pair: Tuple[str, str]
+        :return: Row IDs filtered out of each component's scatter collections.
+        :rtype: Dict[str, List[int]]
+
+        """
+        # Rebuild from the remaining clicks so undo preserves any earlier exclusion.
+        excluded = {component: [] for component in pair}
+        for row_id, components in self.excluded_rows.get(pair, []):
+            for component in components:
+                excluded[component].append(row_id)
+        return excluded
 
     def undo_point_exclusion(self) -> None:
         """
@@ -412,11 +456,12 @@ class EDIMergerWindow(QMainWindow):
 
         """
         pair = self.component_selector.currentData()
-        excluded = self.excluded_rows.get(pair, [])
+        excluded = self.get_component_exclusions(pair=pair)
         # Filter the saved offsets without changing the DataFrame or resetting the zoom.
-        for scatter, (row_ids, offsets) in self.plot_points.items():
-            visible = ~np.isin(element=row_ids, test_elements=excluded)
-            scatter.set_offsets(offsets[visible])
+        for scatter, points in self.plot_points.items():
+            hidden = excluded[points.component]
+            visible = ~np.isin(element=points.row_ids, test_elements=hidden)
+            scatter.set_offsets(points.offsets[visible])
         self.update_editing_controls()
         self.canvas.draw_idle()
 
