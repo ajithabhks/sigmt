@@ -242,10 +242,15 @@ class EDIMergerWindow(QMainWindow):
         self.undo_button.setEnabled(False)
         self.undo_button.setToolTip("Restore the last exclusion in this view (or right-click).")
         self.undo_button.clicked.connect(self.undo_point_exclusion)
+        self.reset_axis_button = QPushButton("Reset Axis")
+        self.reset_axis_button.setEnabled(False)
+        self.reset_axis_button.setToolTip("Fit both panels to the visible points.")
+        self.reset_axis_button.clicked.connect(self.reset_axis_limits)
         component_layout = QHBoxLayout()
         component_layout.addWidget(component_label)
         component_layout.addWidget(self.component_selector)
         component_layout.addWidget(self.undo_button)
+        component_layout.addWidget(self.reset_axis_button)
         component_layout.addStretch()
         layout.addLayout(component_layout)
         self.figure = Figure(tight_layout=True)
@@ -297,6 +302,7 @@ class EDIMergerWindow(QMainWindow):
         )
         self.show_loaded_files_button.setEnabled(True)
         self.component_selector.setEnabled(True)
+        self.reset_axis_button.setEnabled(True)
         self.show_sounding_curves()
         self.canvas.setFocus()
 
@@ -375,7 +381,7 @@ class EDIMergerWindow(QMainWindow):
 
     def undo_point_exclusion(self) -> None:
         """
-        Restore the most recent exclusion for the selected component pair.
+        Restore the most recent exclusion and fit the axes to the visible points.
 
         :return: None
         :rtype: NoneType
@@ -385,6 +391,7 @@ class EDIMergerWindow(QMainWindow):
         if excluded:
             excluded.pop()
             self.update_visible_points()
+            self.reset_axis_limits()
 
     def update_visible_points(self) -> None:
         """
@@ -401,6 +408,30 @@ class EDIMergerWindow(QMainWindow):
             visible = ~np.isin(element=row_ids, test_elements=excluded)
             scatter.set_offsets(offsets[visible])
         self.undo_button.setEnabled(bool(excluded))
+        self.canvas.draw_idle()
+
+    def reset_axis_limits(self) -> None:
+        """
+        Fit the sounding curve axes to the visible points in the active view.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        axes = self.figure.axes
+        if not any(len(scatter.get_offsets()) for scatter in self.plot_points):
+            return
+
+        # relim clears the previous bounds but skips scatter collections.
+        for axis in axes:
+            axis.relim()
+            for scatter in axis.collections:
+                axis.update_datalim(xys=scatter.get_offsets())
+
+        # Update both panels' data limits before fitting their shared frequency axis.
+        for axis in axes:
+            axis.autoscale(enable=True)
+        self.plot_toolbar.update()
         self.canvas.draw_idle()
 
     def show_loaded_edi_files(self) -> None:
