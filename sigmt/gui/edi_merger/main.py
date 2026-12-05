@@ -6,13 +6,14 @@ from typing import Dict, List, Tuple
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
-    QHBoxLayout,
     QLabel,
     QListWidget,
+    QMainWindow,
     QMessageBox,
     QPushButton,
     QVBoxLayout,
@@ -175,14 +176,14 @@ def plot_off_diagonal(frequency_data: pd.DataFrame, figure: Figure) -> None:
         )
 
 
-class EDIMergerWindow(QWidget):
+class EDIMergerWindow(QMainWindow):
     """
     Main window for the standalone EDI Merger.
     """
 
     def __init__(self) -> None:
         """
-        Create the window and its three workflow buttons.
+        Create the File menu, embedded plot, and file status controls.
 
         :return: None
         :rtype: NoneType
@@ -190,29 +191,49 @@ class EDIMergerWindow(QWidget):
         """
         super().__init__()
         self.setWindowTitle("EDI Merger")
-        self.setMinimumSize(320, 180)
-        self.resize(420, 240)
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            width, height = 900, 680
+        else:
+            available = screen.availableGeometry()
+            width = int(available.width() * 0.7)
+            height = int(available.height() * 0.8)
+        self.setMinimumSize(min(500, width), min(400, height))
+        self.resize(width, height)
         self.data = pd.DataFrame()
         self.sources: Dict[str, EDISource] = {}
 
-        layout = QVBoxLayout(self)
-        select_button = QPushButton("Select EDI Files")
-        select_button.clicked.connect(self.select_edi_files)
-        layout.addWidget(select_button)
-        self.edit_sounding_curves_button = QPushButton("Edit Sounding Curves")
-        self.edit_sounding_curves_button.setEnabled(False)
-        self.edit_sounding_curves_button.clicked.connect(self.show_sounding_curves)
-        layout.addWidget(self.edit_sounding_curves_button)
-        layout.addWidget(QPushButton("Save EDI File"))
-        self.load_status = QLabel("No EDI files loaded")
-        self.load_status.setWordWrap(True)
+        file_menu = self.menuBar().addMenu("&File")
+        select_action = file_menu.addAction("Select EDI Files…")
+        select_action.triggered.connect(self.select_edi_files)
+        export_action = file_menu.addAction("Export EDI File…")
+        export_action.setEnabled(False)
+        file_menu.addSeparator()
+        exit_action = file_menu.addAction("E&xit")
+        exit_action.setShortcut("Ctrl+Q")
+        exit_action.triggered.connect(self.close)
+
+        plot_panel = QWidget(parent=self)
+        self.setCentralWidget(plot_panel)
+        layout = QVBoxLayout(plot_panel)
+        self.figure = Figure(tight_layout=True)
+        self.canvas = FigureCanvasQTAgg(figure=self.figure)
+        self.canvas.setFocusPolicy(Qt.StrongFocus)
+        self.plot_toolbar = NavigationToolbar2QT(canvas=self.canvas, parent=plot_panel)
+        self.plot_prompt = QLabel("Select EDI files to view sounding curves.")
+        self.plot_prompt.setAlignment(Qt.AlignCenter)
+        layout.addWidget(self.plot_prompt, stretch=1)
+        layout.addWidget(self.plot_toolbar)
+        layout.addWidget(self.canvas, stretch=1)
+        self.plot_toolbar.hide()
+        self.canvas.hide()
+
+        status_bar = self.statusBar()
+        status_bar.showMessage("No EDI files loaded")
         self.show_loaded_files_button = QPushButton("Show Loaded EDI Files")
         self.show_loaded_files_button.setEnabled(False)
         self.show_loaded_files_button.clicked.connect(self.show_loaded_edi_files)
-        status_layout = QHBoxLayout()
-        status_layout.addWidget(self.load_status, stretch=1)
-        status_layout.addWidget(self.show_loaded_files_button)
-        layout.addLayout(status_layout)
+        status_bar.addPermanentWidget(self.show_loaded_files_button)
 
     def select_edi_files(self) -> None:
         """
@@ -236,32 +257,28 @@ class EDIMergerWindow(QWidget):
 
         self.data = data
         self.sources = sources
-        self.load_status.setText(
+        self.statusBar().showMessage(
             f"Loaded {len(sources)} EDI file(s) and {len(data)} frequency rows"
         )
         self.show_loaded_files_button.setEnabled(True)
-        self.edit_sounding_curves_button.setEnabled(True)
+        self.show_sounding_curves()
 
     def show_sounding_curves(self) -> None:
         """
-        Open the read-only Zxy-Zyx sounding curves window.
+        Draw the Zxy-Zyx sounding curves in the main window.
 
         :return: None
         :rtype: NoneType
 
         """
-        dialog = QDialog(parent=self)
-        dialog.setWindowTitle("Edit Sounding Curves — Zxy-Zyx")
-        dialog.resize(840, 640)
-        figure = Figure(tight_layout=True)
-        canvas = FigureCanvasQTAgg(figure=figure)
-        toolbar = NavigationToolbar2QT(canvas=canvas, parent=dialog)
-        layout = QVBoxLayout(dialog)
-        layout.addWidget(toolbar)
-        layout.addWidget(canvas)
-        plot_off_diagonal(frequency_data=self.data, figure=figure)
-        dialog.exec_()
-        dialog.deleteLater()
+        self.figure.clear()
+        plot_off_diagonal(frequency_data=self.data, figure=self.figure)
+        self.plot_toolbar.update()
+        self.plot_prompt.hide()
+        self.plot_toolbar.show()
+        self.canvas.show()
+        self.canvas.setFocus()
+        self.canvas.draw_idle()
 
     def show_loaded_edi_files(self) -> None:
         """
