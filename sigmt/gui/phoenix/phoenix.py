@@ -27,7 +27,7 @@ from sigmt.core import plots
 from sigmt.core.band_averaging import BandAveraging
 from sigmt.core.robust_estimation import RobustEstimation
 from sigmt.gui.about_dialog import AboutDialog
-from sigmt.gui.edi_merger_legacy import EDIMerger
+from sigmt.gui.edi_merger.main import EDIMergerWindow
 from sigmt.gui.project_related.create_project import ProjectSetupDialog
 from sigmt.gui.project_related.edit_project import EditProjectSetupDialog
 from sigmt.utils import utils
@@ -1534,7 +1534,7 @@ class MainWindow(QMainWindow):
         :rtype: NoneType
 
         """
-        self.edi_merger = EDIMerger()
+        self.edi_merger = EDIMergerWindow()
         self.edi_merger.show()
 
     def exit_all(self) -> None:
