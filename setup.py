@@ -10,6 +10,7 @@ setup(
     version=__version__,
     packages=['sigmt', 'sigmt.core',
               'sigmt.gui', 'sigmt.utils',
+              'sigmt.gui.common',
               'sigmt.gui.edi_merger',
               'sigmt.gui.metronix',
               'sigmt.gui.phoenix',
