@@ -145,7 +145,9 @@ def prepare_export_header(
     return header, missing_value
 
 
-def write_merged_edi(path: Path, data: pd.DataFrame, header_lines: List[str]) -> None:
+def write_merged_edi(
+    path: Path, data: pd.DataFrame, header_lines: List[str], include_coherency: bool = True,
+) -> None:
     """
     Write merged impedance, tipper, and coherency values to an EDI file.
 
@@ -155,6 +157,8 @@ def write_merged_edi(path: Path, data: pd.DataFrame, header_lines: List[str]) ->
     :type data: pd.DataFrame
     :param header_lines: Metadata lines from the selected EDI header template.
     :type header_lines: List[str]
+    :param include_coherency: Whether to include Ex and Ey coherency when available.
+    :type include_coherency: bool
     :return: None
     :rtype: NoneType
 
@@ -176,15 +180,16 @@ def write_merged_edi(path: Path, data: pd.DataFrame, header_lines: List[str]) ->
         "tzx_r": "TXR.EXP", "tzx_i": "TXI.EXP", "tzx_var": "TXVAR.EXP",
         "tzy_r": "TYR.EXP", "tzy_i": "TYI.EXP", "tzy_var": "TYVAR.EXP",
     })
-    # Use the SigMT measurement IDs associated with the selected EDI header.
-    remote_reference = sum(line.lstrip().startswith(">HMEAS") for line in header) == 5
-    ex_reference, ey_reference = ("107.001", "106.001") if remote_reference else (
-        "105.001", "104.001"
-    )
-    block_names.update({
-        "coh_ex": f"COH  MEAS1=101.001 MEAS2={ex_reference}  ROT=NORTH",
-        "coh_ey": f"COH  MEAS1=102.001 MEAS2={ey_reference}  ROT=NORTH",
-    })
+    if include_coherency:
+        # Use the SigMT measurement IDs associated with the selected EDI header.
+        remote_reference = sum(line.lstrip().startswith(">HMEAS") for line in header) == 5
+        ex_reference, ey_reference = ("107.001", "106.001") if remote_reference else (
+            "105.001", "104.001"
+        )
+        block_names.update({
+            "coh_ex": f"COH  MEAS1=101.001 MEAS2={ex_reference}  ROT=NORTH",
+            "coh_ey": f"COH  MEAS1=102.001 MEAS2={ey_reference}  ROT=NORTH",
+        })
 
     lines = header
     for column, block in block_names.items():

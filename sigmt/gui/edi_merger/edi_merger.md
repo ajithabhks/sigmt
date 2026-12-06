@@ -22,7 +22,7 @@ Use the **Sounding curve components** dropdown to switch views.
 | --- | --- | --- |
 | **Zxy–Zyx** | Apparent resistivity | Phase |
 | **Zxx–Zyy** | Apparent resistivity | Phase |
-| **Tzx–Tzy** | Real tipper | Imaginary tipper |
+| **Tzx–Tzy** | Real Tipper | Imaginary Tipper |
 
 Each source file keeps the same color across views. Squares mark the first component in the
 dropdown pair, and circles mark the second. Frequency decreases from left to right. Missing
@@ -63,10 +63,20 @@ exclude the unwanted Zxy point. The Zyx estimate from that source can still be r
 3. Choose a filename and save. The merger writes one row per frequency in descending order.
    Different retained components at the same frequency can come from different source files.
 
-The output includes retained impedance, tipper, and associated variances. Coherency is carried
-over when it can be assigned to the retained impedance source row. Missing values use the EDI
-header's `EMPTY` marker. The merger uses the first input header with five `HMEAS` records, or the
-last loaded input header if none has five.
+The output includes retained impedance, tipper, and associated variances. Check **Include
+coherency** in the save dialog to add Ex and Ey coherency where it can be assigned to the retained
+impedance source row. The checkbox starts unchecked and remembers your last confirmed choice
+while the EDI Merger is open.
+
+**Save plots as PNG** saves images of the exported responses beside the EDI file.
+Available views produce files ending in `_zxy_zyx.png`, `_zxx_zyy.png`, and `_tipper.png`.
+The legend above each plot identifies the components. The first component is red and the second
+is blue, as in the main SigMT plots. The tipper image shows real parts above imaginary parts.
+The checkbox starts checked. Uncheck it to save only the EDI file. The dialog remembers your
+last confirmed choice while the EDI Merger is open.
+
+Missing values use the EDI header's `EMPTY` marker. The merger uses the first input header with
+five `HMEAS` records, or the last loaded input header if none has five.
 
 Use input EDIs whose responses already share the same coordinate orientation. The merger
 exports the response values without rotation metadata.

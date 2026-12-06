@@ -1,7 +1,7 @@
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -129,7 +129,10 @@ def load_edi_files(file_paths: List[str]) -> Tuple[pd.DataFrame, Dict[str, EDISo
 
 
 def plot_sounding_curves(
-    frequency_data: pd.DataFrame, figure: Figure, components: Tuple[str, str],
+    frequency_data: pd.DataFrame,
+    figure: Figure,
+    components: Tuple[str, str],
+    component_colors: Optional[Tuple[str, str]] = None,
 ) -> Dict[PathCollection, ScatterPoints]:
     """
     Plot the selected impedance or tipper pair for the loaded EDI sources.
@@ -140,6 +143,8 @@ def plot_sounding_curves(
     :type figure: Figure
     :param components: Pair of response column prefixes to display.
     :type components: Tuple[str, str]
+    :param component_colors: Fixed colors for the pair when plotting a merged response.
+    :type component_colors: Optional[Tuple[str, str]]
     :return: Component, row IDs, and original offsets for each scatter collection.
     :rtype: Dict[PathCollection, ScatterPoints]
 
@@ -149,11 +154,12 @@ def plot_sounding_curves(
     groups = frequency_data.groupby(by="source_id", sort=False)
     colors = sns.color_palette(palette="husl", n_colors=groups.ngroups)
     scatter_rows = {}
-    for (_, rows), color in zip(groups, colors):
+    for (_, rows), source_color in zip(groups, colors):
         row_ids = rows.index.to_numpy()
         frequency = rows["frequency_hz"].to_numpy()
         valid_frequency = np.isfinite(frequency) & (frequency > 0)
-        for component, marker in zip(components, ("s", "o")):
+        plot_colors = component_colors or (source_color, source_color)
+        for component, marker, color in zip(components, ("s", "o"), plot_colors):
             real = rows[f"{component}_r"].to_numpy()
             imag = rows[f"{component}_i"].to_numpy()
             if is_tipper:
@@ -189,12 +195,12 @@ def plot_sounding_curves(
     bottom_axis.invert_xaxis()
     bottom_axis.set_xlabel("Frequency (Hz)")
     if is_tipper:
-        top_axis.set_ylabel("Real tipper")
-        bottom_axis.set_ylabel("Imaginary tipper")
+        top_axis.set_ylabel("Real Tipper")
+        bottom_axis.set_ylabel("Imaginary Tipper")
     else:
         top_axis.set_yscale("log")
         top_axis.set_ylabel("Apparent resistivity (Ω·m)")
-        bottom_axis.set_ylabel("Phase (°)")
+        bottom_axis.set_ylabel("Phase (Degree)")
     for axis in (top_axis, bottom_axis):
         axis.grid(which="both", linewidth=0.4)
 
@@ -211,6 +217,49 @@ def plot_sounding_curves(
         )
         for scatter, (component, rows) in scatter_rows.items()
     }
+
+
+def save_sounding_curve_pngs(data: pd.DataFrame, destination: Path) -> int:
+    """
+    Save plots of the merged EDI responses beside the exported file.
+
+    :param data: Prepared export table containing the retained responses.
+    :type data: pd.DataFrame
+    :param destination: Destination EDI path used to name the PNG files.
+    :type destination: Path
+    :return: Number of PNG files saved.
+    :rtype: int
+
+    """
+    merged = data.assign(source_id=destination.stem)
+    views = (
+        (("zxy", "zyx"), "zxy_zyx", "Zxy–Zyx"),
+        (("zxx", "zyy"), "zxx_zyy", "Zxx–Zyy"),
+        (("tzx", "tzy"), "tipper", "Tzx–Tzy"),
+    )
+    saved = 0
+    for components, suffix, title in views:
+        figure = Figure(figsize=(8, 6))
+        plot_points = plot_sounding_curves(
+            frequency_data=merged, figure=figure, components=components,
+            component_colors=("red", "blue"),
+        )
+        if not plot_points:
+            continue
+
+        # Use one marker per component even if it appears in both panels.
+        handles = {points.component: scatter for scatter, points in plot_points.items()}
+        figure.suptitle(f"{destination.stem} — {title}")
+        figure.legend(
+            handles=list(handles.values()),
+            labels=[component.capitalize() for component in handles],
+            loc="upper center", bbox_to_anchor=(0.5, 0.94), ncol=len(handles), frameon=False,
+        )
+        figure.tight_layout(rect=(0, 0, 1, 0.9))
+        path = destination.with_name(f"{destination.stem}_{suffix}.png")
+        figure.savefig(fname=path, dpi=300)
+        saved += 1
+    return saved
 
 
 class EDIMergerWindow(QMainWindow):
@@ -243,6 +292,8 @@ class EDIMergerWindow(QMainWindow):
         self.excluded_rows: Dict[Tuple[str, str], List[Tuple[int, Tuple[str, ...]]]] = {}
         self.plot_points: Dict[PathCollection, ScatterPoints] = {}
         self.duplicate_frequencies: List[Tuple[float, str, int]] = []
+        self.include_coherency = False
+        self.save_pngs = True
 
         file_menu = self.menuBar().addMenu("&File")
         select_action = file_menu.addAction("Select EDI Files…")
@@ -379,26 +430,55 @@ class EDIMergerWindow(QMainWindow):
             return
 
         dialog = QFileDialog(parent=self)
+        # The Qt file dialog supports adding an export option to its layout.
+        dialog.setOption(QFileDialog.DontUseNativeDialog, True)
         dialog.setWindowTitle("Export EDI File")
         dialog.setAcceptMode(QFileDialog.AcceptSave)
         dialog.setNameFilter("EDI Files (*.edi)")
         dialog.setDefaultSuffix("edi")
+        coherency_checkbox = QCheckBox("Include coherency", parent=dialog)
+        coherency_checkbox.setChecked(self.include_coherency)
+        png_checkbox = QCheckBox("Save plots as PNG", parent=dialog)
+        png_checkbox.setChecked(self.save_pngs)
+        layout = dialog.layout()
+        layout.addWidget(coherency_checkbox, layout.rowCount(), 0, 1, layout.columnCount())
+        layout.addWidget(png_checkbox, layout.rowCount(), 0, 1, layout.columnCount())
         accepted = dialog.exec_() == QDialog.Accepted
         paths = dialog.selectedFiles()
+        include_coherency = coherency_checkbox.isChecked()
+        save_pngs = png_checkbox.isChecked()
         dialog.deleteLater()
         if not accepted or not paths:
             return
 
+        self.include_coherency = include_coherency
+        self.save_pngs = save_pngs
         destination = Path(paths[0])
         sources = list(self.sources.values())
         # Prefer the first five-HMEAS template, falling back to the last loaded source.
         source = next((source for source in sources if source.hmeas_count == 5), sources[-1])
         try:
-            write_merged_edi(path=destination, data=data, header_lines=source.header_lines)
+            write_merged_edi(
+                path=destination,
+                data=data,
+                header_lines=source.header_lines,
+                include_coherency=include_coherency,
+            )
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, "Could not export EDI file", str(error))
             return
-        self.statusBar().showMessage(f"Exported {destination.name}", 5000)
+        message = f"Exported {destination.name}"
+        if save_pngs:
+            try:
+                count = save_sounding_curve_pngs(data=data, destination=destination)
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(
+                    self, "Could not save all PNG plots", f"The EDI file was saved.\n{error}"
+                )
+            else:
+                if count:
+                    message += f" and {count} PNG {'plot' if count == 1 else 'plots'}"
+        self.statusBar().showMessage(message, 5000)
 
     def show_sounding_curves(self) -> None:
         """
