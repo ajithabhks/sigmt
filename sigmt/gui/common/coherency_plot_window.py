@@ -1,6 +1,5 @@
 from typing import Optional, Tuple
 
-import matplotlib
 import numpy as np
 import xarray as xr
 from PyQt5.QtWidgets import (
@@ -18,47 +17,13 @@ from matplotlib.backends.backend_qt5agg import (
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
+from sigmt.core.colormaps import get_coherency_colormap
+
 TF_OPTIONS = {
     "coh_ex": ["zxy", "zxx"],
     "coh_ey": ["zyx", "zyy"],
     "coh_hz": ["tzx", "tzy"],
 }
-
-
-def _get_custom_colormap() -> matplotlib.colors.LinearSegmentedColormap:
-    """
-    Create and return a custom colormap for coherency plots.
-
-    :return: Custom colormap
-    :rtype: matplotlib.colors.LinearSegmentedColormap
-
-    """
-    color_dictionary = {'red': [(0.0, 0.0, 0.0),
-                                (0.1, 0.5, 0.5),
-                                (0.2, 0.0, 0.0),
-                                (0.4, 0.2, 0.2),
-                                (0.6, 0.0, 0.0),
-                                (0.8, 1.0, 1.0),
-                                (1.0, 1.0, 1.0)],
-                        'green': [(0.0, 0.0, 0.0),
-                                  (0.1, 0.0, 0.0),
-                                  (0.2, 0.0, 0.0),
-                                  (0.4, 1.0, 1.0),
-                                  (0.6, 1.0, 1.0),
-                                  (0.8, 1.0, 1.0),
-                                  (1.0, 0.0, 0.0)],
-                        'blue': [(0.0, 0.0, 0.0),
-                                 (0.1, 0.5, 0.5),
-                                 (0.2, 1.0, 1.0),
-                                 (0.4, 1.0, 1.0),
-                                 (0.6, 0.0, 0.0),
-                                 (0.8, 0.0, 0.0),
-                                 (1.0, 0.0, 0.0)]}
-    return matplotlib.colors.LinearSegmentedColormap(
-        name='my_colormap',
-        segmentdata=color_dictionary,
-        N=256,
-    )
 
 
 class CoherencyPlotWindow(QWidget):
@@ -84,7 +49,7 @@ class CoherencyPlotWindow(QWidget):
             raise ValueError("dataset invalid or missing 'frequency'")
 
         self.dataset = dataset
-        self.custom_colormap = _get_custom_colormap()
+        self.custom_colormap = get_coherency_colormap()
 
         self.coh_keys = []
         if "coh_ex" in dataset:
@@ -115,7 +80,7 @@ class CoherencyPlotWindow(QWidget):
 
         self.frequencies = self.dataset["frequency"].values
         for freq in self.frequencies:
-            self.freq_combo.addItem(f"{freq:.6f} Hz", freq)
+            self.freq_combo.addItem(f"{freq:.6g} Hz", freq)
 
         self.freq_combo.currentIndexChanged.connect(self.update_plot)
 

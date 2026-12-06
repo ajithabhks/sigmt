@@ -63,7 +63,7 @@ class PolarizationDirectionWindow(QWidget):
 
         self.frequencies = self.dataset["frequency"].values
         for freq in self.frequencies:
-            self.freq_combo.addItem(f"{freq:.6f} Hz", freq)
+            self.freq_combo.addItem(f"{freq:.6g} Hz", freq)
 
         self.freq_combo.currentIndexChanged.connect(self.update_plot)
 

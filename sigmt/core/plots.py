@@ -6,10 +6,11 @@ import os
 from datetime import datetime
 from typing import Optional
 
-import matplotlib
 import numpy as np
 import xarray as xr
 from matplotlib import pyplot as plt
+
+from sigmt.core.colormaps import get_coherency_colormap
 
 plt.rcParams['figure.max_open_warning'] = 50
 
@@ -230,7 +231,7 @@ def plot_coherencies_all(dataset: xr.Dataset) -> None:
     if not dataset:
         raise ValueError('dataset invalid')
 
-    custom_colormap = _get_custom_colormap()
+    custom_colormap = get_coherency_colormap()
 
     num_coh = 0
     coh_keys = []
@@ -339,33 +340,3 @@ def plot_pd_all(dataset: xr.Dataset) -> None:
         plt.yticks(yticks, **afont, fontsize=12)
 
         plt.show(block=False)
-
-
-def _get_custom_colormap() -> matplotlib.colors.LinearSegmentedColormap:
-    """
-       Creates and returns a custom colormap for coherency plots
-
-       :return: Custom colormap
-    """
-    color_dictionary = {'red': [(0.0, 0.0, 0.0),
-                                (0.1, 0.5, 0.5),
-                                (0.2, 0.0, 0.0),
-                                (0.4, 0.2, 0.2),
-                                (0.6, 0.0, 0.0),
-                                (0.8, 1.0, 1.0),
-                                (1.0, 1.0, 1.0)],
-                        'green': [(0.0, 0.0, 0.0),
-                                  (0.1, 0.0, 0.0),
-                                  (0.2, 0.0, 0.0),
-                                  (0.4, 1.0, 1.0),
-                                  (0.6, 1.0, 1.0),
-                                  (0.8, 1.0, 1.0),
-                                  (1.0, 0.0, 0.0)],
-                        'blue': [(0.0, 0.0, 0.0),
-                                 (0.1, 0.5, 0.5),
-                                 (0.2, 1.0, 1.0),
-                                 (0.4, 1.0, 1.0),
-                                 (0.6, 0.0, 0.0),
-                                 (0.8, 0.0, 0.0),
-                                 (1.0, 0.0, 0.0)]}
-    return matplotlib.colors.LinearSegmentedColormap('my_colormap', color_dictionary, 256)
