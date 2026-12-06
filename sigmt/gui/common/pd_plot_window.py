@@ -4,6 +4,7 @@ import numpy as np
 import xarray as xr
 
 from PyQt5.QtWidgets import (
+    QApplication,
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
@@ -45,7 +46,17 @@ class PolarizationDirectionWindow(QWidget):
         self.dataset = dataset
 
         self.setWindowTitle("Polarization Direction Viewer")
-        self.resize(1100, 800)
+        screen = self.screen() if hasattr(self, "screen") else QApplication.primaryScreen()
+        if screen is None:
+            screen = QApplication.primaryScreen()
+        if screen is None:
+            self.resize(1100, 800)
+        else:
+            available = screen.availableGeometry()
+            self.resize(
+                min(1100, int(available.width() * 0.9)),
+                min(800, int(available.height() * 0.9)),
+            )
 
         self.freq_label = QLabel("Frequency:")
         self.freq_combo = QComboBox()

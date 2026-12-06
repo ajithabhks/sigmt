@@ -4,6 +4,7 @@ import matplotlib
 import numpy as np
 import xarray as xr
 from PyQt5.QtWidgets import (
+    QApplication,
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
@@ -97,7 +98,17 @@ class CoherencyPlotWindow(QWidget):
             raise ValueError("No coherency variables found in dataset")
 
         self.setWindowTitle("Coherency Viewer")
-        self.resize(1400, 800)
+        screen = self.screen() if hasattr(self, "screen") else QApplication.primaryScreen()
+        if screen is None:
+            screen = QApplication.primaryScreen()
+        if screen is None:
+            self.resize(1400, 800)
+        else:
+            available = screen.availableGeometry()
+            self.resize(
+                min(1400, int(available.width() * 0.9)),
+                min(800, int(available.height() * 0.9)),
+            )
 
         self.freq_label = QLabel("Frequency:")
         self.freq_combo = QComboBox()
