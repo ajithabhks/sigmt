@@ -1,7 +1,14 @@
+import sys
 import unittest
+from pathlib import Path
 
 import numpy as np
 import xarray as xr
+
+# Allow running this test directly from PyCharm without installing SigMT.
+project_root = str(Path(__file__).resolve().parents[1])
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from sigmt.gui.common.plot_validation import validate_plot_dataset, validate_plot_variable
 
