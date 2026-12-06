@@ -1,3 +1,5 @@
+from typing import Optional, Tuple
+
 import matplotlib
 import numpy as np
 import xarray as xr
@@ -12,6 +14,7 @@ from matplotlib.backends.backend_qt5agg import (
     FigureCanvasQTAgg as FigureCanvas,
     NavigationToolbar2QT as NavigationToolbar,
 )
+from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 TF_OPTIONS = {
@@ -23,9 +26,11 @@ TF_OPTIONS = {
 
 def _get_custom_colormap() -> matplotlib.colors.LinearSegmentedColormap:
     """
-       Creates and returns a custom colormap for coherency plots
+    Create and return a custom colormap for coherency plots.
 
-       :return: Custom colormap
+    :return: Custom colormap
+    :rtype: matplotlib.colors.LinearSegmentedColormap
+
     """
     color_dictionary = {'red': [(0.0, 0.0, 0.0),
                                 (0.1, 0.5, 0.5),
@@ -48,11 +53,30 @@ def _get_custom_colormap() -> matplotlib.colors.LinearSegmentedColormap:
                                  (0.6, 0.0, 0.0),
                                  (0.8, 0.0, 0.0),
                                  (1.0, 0.0, 0.0)]}
-    return matplotlib.colors.LinearSegmentedColormap('my_colormap', color_dictionary, 256)
+    return matplotlib.colors.LinearSegmentedColormap(
+        name='my_colormap',
+        segmentdata=color_dictionary,
+        N=256,
+    )
 
 
 class CoherencyPlotWindow(QWidget):
-    def __init__(self, dataset: xr.Dataset, parent=None):
+    def __init__(
+        self,
+        dataset: Optional[xr.Dataset],
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        """
+        Initialize the interactive coherency viewer.
+
+        :param dataset: Band-averaged dataset to visualize
+        :type dataset: Optional[xr.Dataset]
+        :param parent: Optional parent widget
+        :type parent: Optional[QWidget]
+        :return: None
+        :rtype: NoneType
+
+        """
         super().__init__(parent)
 
         if dataset is None or "frequency" not in dataset:
@@ -110,8 +134,8 @@ class CoherencyPlotWindow(QWidget):
         top_layout.addStretch()
 
         self.figure = Figure(constrained_layout=True)
-        self.canvas = FigureCanvas(self.figure)
-        self.toolbar = NavigationToolbar(self.canvas, self)
+        self.canvas = FigureCanvas(figure=self.figure)
+        self.toolbar = NavigationToolbar(canvas=self.canvas, parent=self)
 
         main_layout = QVBoxLayout()
         main_layout.addLayout(top_layout)
@@ -122,19 +146,53 @@ class CoherencyPlotWindow(QWidget):
         self.update_plot()
 
     @staticmethod
-    def _clean_xy(x, y):
-        x = np.asarray(x).ravel()
-        y = np.asarray(y).ravel()
+    def _clean_xy(
+        x: np.ndarray,
+        y: np.ndarray,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Flatten coordinate arrays and retain pairs of finite values.
+
+        :param x: Real-coordinate values
+        :type x: np.ndarray
+        :param y: Imaginary-coordinate values
+        :type y: np.ndarray
+        :return: Filtered coordinate arrays
+        :rtype: Tuple[np.ndarray, np.ndarray]
+
+        """
+        x = np.asarray(a=x).ravel()
+        y = np.asarray(a=y).ravel()
         mask = np.isfinite(x) & np.isfinite(y)
         return x[mask], y[mask]
 
     @staticmethod
-    def _set_square_equal(ax, x, y, pad_frac=0.05):
-        x, y = CoherencyPlotWindow._clean_xy(x, y)
+    def _set_square_equal(
+        ax: Axes,
+        x: np.ndarray,
+        y: np.ndarray,
+        pad_frac: float = 0.05,
+    ) -> None:
+        """
+        Set square axes with equal coordinate scales and padded data limits.
+
+        :param ax: Axes to configure
+        :type ax: Axes
+        :param x: Real-coordinate values
+        :type x: np.ndarray
+        :param y: Imaginary-coordinate values
+        :type y: np.ndarray
+        :param pad_frac: Fractional padding around the coordinate range
+        :type pad_frac: float
+        :return: None
+        :rtype: NoneType
+
+        """
+        x, y = CoherencyPlotWindow._clean_xy(x=x, y=y)
 
         if x.size == 0:
-            ax.set_box_aspect(1)
-            ax.set_aspect("equal", adjustable="datalim")
+            ax.set_box_aspect(aspect=1)
+            ax.set_aspect(aspect="equal", adjustable="datalim")
             return
 
         xmin, xmax = x.min(), x.max()
@@ -149,19 +207,29 @@ class CoherencyPlotWindow(QWidget):
 
         half *= (1.0 + pad_frac)
 
-        ax.set_xlim(xmid - half, xmid + half)
-        ax.set_ylim(ymid - half, ymid + half)
-        ax.set_box_aspect(1)
-        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlim(left=xmid - half, right=xmid + half)
+        ax.set_ylim(bottom=ymid - half, top=ymid + half)
+        ax.set_box_aspect(aspect=1)
+        ax.set_aspect(aspect="equal", adjustable="box")
 
-    def update_plot(self):
+    def update_plot(
+        self,
+    ) -> None:
+        """
+        Redraw the coherency plots for the selected frequency.
+
+        :return: None
+        :rtype: NoneType
+
+        """
         freq = self.freq_combo.currentData()
         data_for_freq = self.dataset.sel(frequency=freq)
 
         self.figure.clear()
+        self.figure.suptitle(t=f"Coherency plots for {freq} Hz")
         num_coh = len(self.coh_keys)
 
-        axes = self.figure.subplots(1, num_coh, squeeze=False)[0]
+        axes = self.figure.subplots(nrows=1, ncols=num_coh, squeeze=False)[0]
 
         for i, ax in enumerate(axes):
             coh_key = self.coh_keys[i]
@@ -172,8 +240,8 @@ class CoherencyPlotWindow(QWidget):
             c = data_for_freq[coh_key].values
 
             sc = ax.scatter(
-                x,
-                y,
+                x=x,
+                y=y,
                 c=c,
                 cmap=self.custom_colormap,
                 vmin=0,
@@ -182,13 +250,13 @@ class CoherencyPlotWindow(QWidget):
                 edgecolors="none",
             )
 
-            ax.set_xlabel(f"Real ({tf_component})", fontsize=11)
-            ax.set_ylabel(f"Imag ({tf_component})", fontsize=11)
+            ax.set_xlabel(xlabel=f"Real ({tf_component})", fontsize=11)
+            ax.set_ylabel(ylabel=f"Imag ({tf_component})", fontsize=11)
 
-            self._set_square_equal(ax, x, y)
+            self._set_square_equal(ax=ax, x=x, y=y)
 
-            cbar = self.figure.colorbar(sc, ax=ax, fraction=0.046, pad=0.04)
-            cbar.set_label(coh_key, fontsize=11)
+            cbar = self.figure.colorbar(mappable=sc, ax=ax, fraction=0.046, pad=0.04)
+            cbar.set_label(label=coh_key, fontsize=11)
 
             ax.grid(True, alpha=0.25)
 

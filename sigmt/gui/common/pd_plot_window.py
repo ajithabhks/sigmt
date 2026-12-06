@@ -1,3 +1,5 @@
+from typing import Optional
+
 import numpy as np
 import xarray as xr
 
@@ -16,7 +18,22 @@ from matplotlib.figure import Figure
 
 
 class PolarizationDirectionWindow(QWidget):
-    def __init__(self, dataset: xr.Dataset, parent=None):
+    def __init__(
+        self,
+        dataset: Optional[xr.Dataset],
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        """
+        Initialize the interactive polarization direction viewer.
+
+        :param dataset: Band-averaged dataset to visualize
+        :type dataset: Optional[xr.Dataset]
+        :param parent: Optional parent widget
+        :type parent: Optional[QWidget]
+        :return: None
+        :rtype: NoneType
+
+        """
         super().__init__(parent)
 
         if dataset is None or "frequency" not in dataset:
@@ -45,8 +62,8 @@ class PolarizationDirectionWindow(QWidget):
         top_layout.addStretch()
 
         self.figure = Figure(constrained_layout=True)
-        self.canvas = FigureCanvas(self.figure)
-        self.toolbar = NavigationToolbar(self.canvas, self)
+        self.canvas = FigureCanvas(figure=self.figure)
+        self.toolbar = NavigationToolbar(canvas=self.canvas, parent=self)
 
         main_layout = QVBoxLayout()
         main_layout.addLayout(top_layout)
@@ -56,31 +73,41 @@ class PolarizationDirectionWindow(QWidget):
 
         self.update_plot()
 
-    def update_plot(self):
+    def update_plot(
+        self,
+    ) -> None:
+        """
+        Redraw the polarization direction plots for the selected frequency.
+
+        :return: None
+        :rtype: NoneType
+
+        """
         freq = self.freq_combo.currentData()
         data_for_freq = self.dataset.sel(frequency=freq)
 
         self.figure.clear()
+        self.figure.suptitle(t=f"Polarization directions for {freq} Hz")
 
-        ax1, ax2 = self.figure.subplots(2, 1, sharex=True)
+        ax1, ax2 = self.figure.subplots(nrows=2, ncols=1, sharex=True)
 
         time_array = np.arange(data_for_freq.coords["time_window"].size)
         yticks = np.arange(-90, 100, 20)
 
-        alpha_h = np.asarray(data_for_freq["alpha_h"].values).ravel()
-        alpha_e = np.asarray(data_for_freq["alpha_e"].values).ravel()
+        alpha_h = np.asarray(a=data_for_freq["alpha_h"].values).ravel()
+        alpha_e = np.asarray(a=data_for_freq["alpha_e"].values).ravel()
 
-        ax1.scatter(time_array, alpha_h, s=20)
-        ax1.set_ylim(-90, 90)
-        ax1.set_ylabel(r"$\alpha_H$ (deg.)")
-        ax1.set_yticks(yticks)
+        ax1.scatter(x=time_array, y=alpha_h, s=20)
+        ax1.set_ylim(bottom=-90, top=90)
+        ax1.set_ylabel(ylabel=r"$\alpha_H$ (deg.)")
+        ax1.set_yticks(ticks=yticks)
         ax1.grid(True, alpha=0.25)
 
-        ax2.scatter(time_array, alpha_e, s=20)
-        ax2.set_ylim(-90, 90)
-        ax2.set_ylabel(r"$\alpha_E$ (deg.)")
-        ax2.set_xlabel("Time window")
-        ax2.set_yticks(yticks)
+        ax2.scatter(x=time_array, y=alpha_e, s=20)
+        ax2.set_ylim(bottom=-90, top=90)
+        ax2.set_ylabel(ylabel=r"$\alpha_E$ (deg.)")
+        ax2.set_xlabel(xlabel="Time window")
+        ax2.set_yticks(ticks=yticks)
         ax2.grid(True, alpha=0.25)
 
         self.canvas.draw()
