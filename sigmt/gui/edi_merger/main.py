@@ -65,7 +65,9 @@ class ScatterPoints:
     offsets: np.ndarray
 
 
-def load_edi_files(file_paths: List[str]) -> Tuple[pd.DataFrame, Dict[str, EDISource]]:
+def load_edi_files(
+    file_paths: List[str],
+) -> Tuple[pd.DataFrame, Dict[str, EDISource]]:
     """
     Load EDI responses and retain the metadata for each source file.
 
@@ -219,7 +221,10 @@ def plot_sounding_curves(
     }
 
 
-def save_sounding_curve_pngs(data: pd.DataFrame, destination: Path) -> int:
+def save_sounding_curve_pngs(
+    data: pd.DataFrame,
+    destination: Path,
+) -> int:
     """
     Save plots of the merged EDI responses beside the exported file.
 
@@ -267,7 +272,9 @@ class EDIMergerWindow(QMainWindow):
     Main window for the standalone EDI Merger.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+    ) -> None:
         """
         Create the File menu, embedded plot, and file status controls.
 
@@ -371,7 +378,9 @@ class EDIMergerWindow(QMainWindow):
         self.show_loaded_files_button.clicked.connect(self.show_loaded_edi_files)
         status_bar.addPermanentWidget(self.show_loaded_files_button)
 
-    def select_edi_files(self) -> None:
+    def select_edi_files(
+        self,
+    ) -> None:
         """
         Select EDI files and replace the loaded data after a successful read.
 
@@ -408,7 +417,9 @@ class EDIMergerWindow(QMainWindow):
         self.show_sounding_curves()
         self.canvas.setFocus()
 
-    def export_edi_file(self) -> None:
+    def export_edi_file(
+        self,
+    ) -> None:
         """
         Verify every component and save the merged responses to an EDI file.
 
@@ -480,7 +491,9 @@ class EDIMergerWindow(QMainWindow):
                     message += f" and {count} PNG {'plot' if count == 1 else 'plots'}"
         self.statusBar().showMessage(message, 5000)
 
-    def show_sounding_curves(self) -> None:
+    def show_sounding_curves(
+        self,
+    ) -> None:
         """
         Draw the selected sounding curves in the main window.
 
@@ -501,7 +514,10 @@ class EDIMergerWindow(QMainWindow):
         self.canvas.show()
         self.update_visible_points()
 
-    def on_plot_click(self, event: MouseEvent) -> None:
+    def on_plot_click(
+        self,
+        event: MouseEvent,
+    ) -> None:
         """
         Exclude one or both components with left-click or undo with right-click.
 
@@ -560,7 +576,10 @@ class EDIMergerWindow(QMainWindow):
             self.excluded_rows.setdefault(pair, []).append((row_id, components))
             self.update_visible_points()
 
-    def get_component_exclusions(self, pair: Tuple[str, str]) -> Dict[str, List[int]]:
+    def get_component_exclusions(
+        self,
+        pair: Tuple[str, str],
+    ) -> Dict[str, List[int]]:
         """
         Collect the excluded row IDs for each component in the pair.
 
@@ -577,7 +596,9 @@ class EDIMergerWindow(QMainWindow):
                 excluded[component].append(row_id)
         return excluded
 
-    def undo_point_exclusion(self) -> None:
+    def undo_point_exclusion(
+        self,
+    ) -> None:
         """
         Restore the most recent exclusion and fit the axes to the visible points.
 
@@ -591,7 +612,9 @@ class EDIMergerWindow(QMainWindow):
             self.update_visible_points()
             self.reset_axis_limits()
 
-    def reset_all_edits(self) -> None:
+    def reset_all_edits(
+        self,
+    ) -> None:
         """
         Restore every excluded point and clear undo history for the selected pair.
 
@@ -604,7 +627,9 @@ class EDIMergerWindow(QMainWindow):
             self.update_visible_points()
             self.reset_axis_limits()
 
-    def update_visible_points(self) -> None:
+    def update_visible_points(
+        self,
+    ) -> None:
         """
         Apply the active pair's exclusions without changing the plot limits.
 
@@ -623,7 +648,9 @@ class EDIMergerWindow(QMainWindow):
         self.update_duplicate_status()
         self.canvas.draw_idle()
 
-    def update_editing_controls(self) -> None:
+    def update_editing_controls(
+        self,
+    ) -> None:
         """
         Update the editing mode, undo, and reset controls for the selected pair.
 
@@ -638,7 +665,9 @@ class EDIMergerWindow(QMainWindow):
         self.undo_button.setEnabled(can_restore)
         self.reset_edits_button.setEnabled(can_restore)
 
-    def reset_axis_limits(self) -> None:
+    def reset_axis_limits(
+        self,
+    ) -> None:
         """
         Fit the sounding curve axes to the visible points in the active view.
 
@@ -662,7 +691,9 @@ class EDIMergerWindow(QMainWindow):
         self.plot_toolbar.update()
         self.canvas.draw_idle()
 
-    def show_loaded_edi_files(self) -> None:
+    def show_loaded_edi_files(
+        self,
+    ) -> None:
         """
         Display the names of the EDI files in the current selection.
 
@@ -680,7 +711,9 @@ class EDIMergerWindow(QMainWindow):
         dialog.exec_()
         dialog.deleteLater()
 
-    def update_duplicate_status(self) -> None:
+    def update_duplicate_status(
+        self,
+    ) -> None:
         """
         Refresh the duplicate frequency indicator for the selected component pair.
 
@@ -703,7 +736,9 @@ class EDIMergerWindow(QMainWindow):
         )
         self.duplicates_button.setEnabled(True)
 
-    def show_duplicate_frequencies(self) -> None:
+    def show_duplicate_frequencies(
+        self,
+    ) -> None:
         """
         Show the frequencies with multiple retained estimates in the selected pair.
 
@@ -720,7 +755,10 @@ class EDIMergerWindow(QMainWindow):
         self.show_duplicate_table(title=title, rows=self.duplicate_frequencies)
 
     def show_duplicate_table(
-        self, title: str, rows: List[Tuple[float, str, int]], allow_export: bool = False,
+        self,
+        title: str,
+        rows: List[Tuple[float, str, int]],
+        allow_export: bool = False,
     ) -> bool:
         """
         Display a list of duplicate frequencies and components.

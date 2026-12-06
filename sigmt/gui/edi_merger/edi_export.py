@@ -91,7 +91,8 @@ def prepare_export_data(
 
 
 def prepare_export_header(
-    header_lines: List[str], frequency_count: int,
+    header_lines: List[str],
+    frequency_count: int,
 ) -> Tuple[List[str], float]:
     """
     Update the frequency count and determine the output's missing-value marker.
@@ -146,7 +147,10 @@ def prepare_export_header(
 
 
 def write_merged_edi(
-    path: Path, data: pd.DataFrame, header_lines: List[str], include_coherency: bool = True,
+    path: Path,
+    data: pd.DataFrame,
+    header_lines: List[str],
+    include_coherency: bool = True,
 ) -> None:
     """
     Write merged impedance, tipper, and coherency values to an EDI file.

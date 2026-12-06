@@ -5,7 +5,9 @@ import pandas as pd
 
 
 def get_retained_component_mask(
-    data: pd.DataFrame, component: str, excluded_rows: List[int],
+    data: pd.DataFrame,
+    component: str,
+    excluded_rows: List[int],
 ) -> pd.Series:
     """
     Identify source rows with a retained estimate for a component.
@@ -34,7 +36,8 @@ def get_retained_component_mask(
 
 
 def find_duplicate_frequencies(
-    data: pd.DataFrame, excluded_by_component: Dict[str, List[int]],
+    data: pd.DataFrame,
+    excluded_by_component: Dict[str, List[int]],
 ) -> List[Tuple[float, str, int]]:
     """
     Find exact frequencies with more than one retained estimate of a component.

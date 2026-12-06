@@ -4,7 +4,9 @@ import numpy as np
 
 
 def get_res_phase(
-    frequency_hz: np.ndarray, real: np.ndarray, imag: np.ndarray,
+    frequency_hz: np.ndarray,
+    real: np.ndarray,
+    imag: np.ndarray,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Calculate apparent resistivity and phase from complex impedance.
