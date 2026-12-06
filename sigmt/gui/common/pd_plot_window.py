@@ -17,6 +17,8 @@ from matplotlib.backends.backend_qt5agg import (
 )
 from matplotlib.figure import Figure
 
+from sigmt.gui.common.plot_validation import validate_plot_dataset, validate_plot_variable
+
 
 class PolarizationDirectionWindow(QWidget):
     def __init__(
@@ -37,11 +39,10 @@ class PolarizationDirectionWindow(QWidget):
         """
         super().__init__(parent)
 
-        if dataset is None or "frequency" not in dataset:
-            raise ValueError("dataset invalid or missing 'frequency'")
+        dataset = validate_plot_dataset(dataset=dataset)
 
-        if "alpha_h" not in dataset or "alpha_e" not in dataset:
-            raise ValueError("dataset must contain 'alpha_h' and 'alpha_e'")
+        for key in ("alpha_h", "alpha_e"):
+            validate_plot_variable(dataset=dataset, key=key)
 
         self.dataset = dataset
 

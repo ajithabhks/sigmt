@@ -18,6 +18,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from sigmt.core.colormaps import get_coherency_colormap
+from sigmt.gui.common.plot_validation import validate_plot_dataset, validate_plot_variable
 
 TF_OPTIONS = {
     "coh_ex": ["zxy", "zxx"],
@@ -45,8 +46,7 @@ class CoherencyPlotWindow(QWidget):
         """
         super().__init__(parent)
 
-        if dataset is None or "frequency" not in dataset:
-            raise ValueError("dataset invalid or missing 'frequency'")
+        dataset = validate_plot_dataset(dataset=dataset)
 
         self.dataset = dataset
         self.custom_colormap = get_coherency_colormap()
@@ -61,6 +61,14 @@ class CoherencyPlotWindow(QWidget):
 
         if not self.coh_keys:
             raise ValueError("No coherency variables found in dataset")
+
+        for coh_key in self.coh_keys:
+            validate_plot_variable(dataset=dataset, key=coh_key)
+            tf_keys = [key for key in TF_OPTIONS[coh_key] if key in dataset]
+            if not tf_keys:
+                raise ValueError(f"No valid TF components found in dataset for {coh_key}")
+            for tf_key in tf_keys:
+                validate_plot_variable(dataset=dataset, key=tf_key, allow_complex=True)
 
         self.setWindowTitle("Coherency Viewer")
         screen = self.screen() if hasattr(self, "screen") else QApplication.primaryScreen()
@@ -96,9 +104,6 @@ class CoherencyPlotWindow(QWidget):
             for tf_key in TF_OPTIONS[coh_key]:
                 if tf_key in dataset:
                     combo.addItem(tf_key)
-
-            if combo.count() == 0:
-                raise ValueError(f"No valid TF components found in dataset for {coh_key}")
 
             combo.currentIndexChanged.connect(self.update_plot)
             self.tf_selectors[coh_key] = combo
