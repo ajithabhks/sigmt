@@ -5,10 +5,10 @@ This is the first landing window for the SigMT
 import sys
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QPushButton, QDialog, QVBoxLayout, QLabel
 
 from sigmt.gui.metronix import metronix
+from sigmt.gui.common.icons import get_app_icon
 from sigmt.gui.phoenix import phoenix
 
 if hasattr(Qt, 'AA_EnableHighDpiScaling'):
@@ -40,7 +40,7 @@ class Welcome(QDialog):
         :return: None
         """
         self.setWindowTitle('Welcome to SigMT | A Tool for Magnetotelluric Data Processing')
-        self.setWindowIcon(QIcon(r'sigmt\images\sigmt.ico'))
+        self.setWindowIcon(get_app_icon())
         self.setGeometry(100, 100, 500, 500)
         layout = QVBoxLayout()
 
@@ -100,6 +100,7 @@ def main() -> None:
     :return: None
     """
     app = QApplication(sys.argv)
+    app.setWindowIcon(get_app_icon())
     _ = app.font()
     entry = Welcome()
     entry.show()

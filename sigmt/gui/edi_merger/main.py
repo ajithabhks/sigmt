@@ -37,6 +37,7 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
 from sigmt.utils.edi import edi_ops
+from sigmt.gui.common.icons import get_app_icon
 
 if __package__:
     from .calculations import get_res_phase
@@ -840,6 +841,7 @@ def main() -> int:
 
     """
     app = QApplication(sys.argv)
+    app.setWindowIcon(get_app_icon())
     window = EDIMergerWindow()
     window.show()
     return app.exec_()

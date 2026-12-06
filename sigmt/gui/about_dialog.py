@@ -2,10 +2,10 @@
 Dialog box with information about the package
 """
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QLabel
 
 from sigmt.__version__ import __version__
+from sigmt.gui.common.icons import get_app_icon
 
 
 class AboutDialog(QDialog):
@@ -44,7 +44,7 @@ class AboutDialog(QDialog):
         """
         self.setWindowTitle("About")
         self.setFixedSize(400, 200)
-        self.setWindowIcon(QIcon(r'sigmt\images\sigmt.ico'))
+        self.setWindowIcon(get_app_icon())
 
     def get_citation_label(self) -> None:
         """

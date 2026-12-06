@@ -13,7 +13,6 @@ import pandas as pd
 import xarray as xr
 import yaml
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (QMainWindow, QAction, QFileDialog, QMessageBox,
                              QWidget, QVBoxLayout, QComboBox, QLabel,
                              QPushButton, QHBoxLayout, QRadioButton, QGroupBox,
@@ -29,6 +28,7 @@ from sigmt.core.robust_estimation import RobustEstimation
 from sigmt.gui.about_dialog import AboutDialog
 from sigmt.gui.common.coherency_plot_window import CoherencyPlotWindow
 from sigmt.gui.common.pd_plot_window import PolarizationDirectionWindow
+from sigmt.gui.common.icons import get_app_icon
 from sigmt.gui.edi_merger.main import EDIMergerWindow
 from sigmt.gui.metronix.metronix_dialogs import LayoutSettingsDialog
 from sigmt.gui.metronix.metronix_dialogs import SelectionDialog
@@ -134,7 +134,7 @@ class MainWindow(QMainWindow):
         """
         self.setWindowTitle('[No Project Opened] SigMT | A Tool for '
                             'Magnetotelluric Data Processing (Metronix)')
-        self.setWindowIcon(QIcon(r'sigmt\images\sigmt.ico'))
+        self.setWindowIcon(get_app_icon())
         self.setGeometry(100, 100, 700, 500)
 
         # Creating a menubar
