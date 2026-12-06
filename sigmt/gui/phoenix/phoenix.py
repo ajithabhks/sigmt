@@ -27,6 +27,8 @@ from sigmt.core import plots
 from sigmt.core.band_averaging import BandAveraging
 from sigmt.core.robust_estimation import RobustEstimation
 from sigmt.gui.about_dialog import AboutDialog
+from sigmt.gui.common.coherency_plot_window import CoherencyPlotWindow
+from sigmt.gui.common.pd_plot_window import PolarizationDirectionWindow
 from sigmt.gui.phoenix.disclaimer_dialog import DisclaimerDialog
 from sigmt.gui.edi_merger import EDIMerger
 from sigmt.gui.project_related.create_project import ProjectSetupDialog
@@ -301,7 +303,7 @@ class MainWindow(QMainWindow):
         # --- Coherency ---
         section5_coh_layout = QHBoxLayout()
         self.coh_plot_button = QPushButton("Check Coherency Plots")
-        self.coh_plot_button.clicked.connect(self.plot_coh_all)
+        self.coh_plot_button.clicked.connect(self.open_coh_viewer)
         section5_coh_layout.addWidget(self.coh_plot_button)
         section5_coh_layout.addWidget(QLabel("Coherency Threshold"))
         self.coherency_threshold_edit = QLineEdit()
@@ -321,7 +323,7 @@ class MainWindow(QMainWindow):
         # --- Polarization direction ---
         section5_pd_layout = QHBoxLayout()
         self.pd_plot_button = QPushButton("Check Polarization Direction (PD) Plots")
-        self.pd_plot_button.clicked.connect(self.plot_pd_all)
+        self.pd_plot_button.clicked.connect(self.open_pd_viewer)
         section5_pd_layout.addWidget(self.pd_plot_button)
         section5_pd_layout.addWidget(QLabel("PD Min:"))
         self.pd_min_edit = QLineEdit()
@@ -1244,22 +1246,47 @@ class MainWindow(QMainWindow):
         print(f'Time taken for band averaging: ' + str(time.time() - bandavg_time))
         qapp_instance.processEvents()
 
-    def plot_coh_all(self) -> None:
+    def open_coh_viewer(
+        self,
+    ) -> None:
         """
-        Plot coherency plots for all frequencies
+        Open the interactive coherency viewer.
 
         :return: None
         :rtype: NoneType
 
         """
-        plots.plot_coherencies_all(self.bandavg_dataset)
+        if self.bandavg_dataset is None:
+            QMessageBox.warning(self, "Warning", "Please perform band averaging first.")
+            return
 
-    def plot_pd_all(self) -> None:
+        try:
+            self.coh_window = CoherencyPlotWindow(dataset=self.bandavg_dataset)
+        except ValueError as error:
+            QMessageBox.warning(self, "Warning", str(error))
+            return
+        self.coh_window.show()
+
+    def open_pd_viewer(
+        self,
+    ) -> None:
         """
-        Plot polarization direction plots for all frequencies
+        Open the interactive polarization direction viewer.
+
+        :return: None
+        :rtype: NoneType
 
         """
-        plots.plot_pd_all(self.bandavg_dataset)
+        if self.bandavg_dataset is None:
+            QMessageBox.warning(self, "Warning", "Please perform band averaging first.")
+            return
+
+        try:
+            self.pd_window = PolarizationDirectionWindow(dataset=self.bandavg_dataset)
+        except ValueError as error:
+            QMessageBox.warning(self, "Warning", str(error))
+            return
+        self.pd_window.show()
 
     def apply_coh_thresh(self) -> None:
         """

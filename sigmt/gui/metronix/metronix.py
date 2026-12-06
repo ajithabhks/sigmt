@@ -1264,23 +1264,46 @@ class MainWindow(QMainWindow):
         else:
             QMessageBox.critical(self, "Error", f"Please read time series again!!")
 
-    def open_coh_viewer(self) -> None:
+    def open_coh_viewer(
+        self,
+    ) -> None:
         """
-        Plot coherency plots for all frequencies
+        Open the interactive coherency viewer.
 
         :return: None
         :rtype: NoneType
 
         """
-        self.coh_window = CoherencyPlotWindow(self.bandavg_dataset)
+        if self.bandavg_dataset is None:
+            QMessageBox.warning(self, "Warning", "Please perform band averaging first.")
+            return
+
+        try:
+            self.coh_window = CoherencyPlotWindow(dataset=self.bandavg_dataset)
+        except ValueError as error:
+            QMessageBox.warning(self, "Warning", str(error))
+            return
         self.coh_window.show()
 
-    def open_pd_viewer(self):
+    def open_pd_viewer(
+        self,
+    ) -> None:
         """
-        Plot polarization direction plots for all frequencies
+        Open the interactive polarization direction viewer.
+
+        :return: None
+        :rtype: NoneType
 
         """
-        self.pd_window = PolarizationDirectionWindow(self.bandavg_dataset)
+        if self.bandavg_dataset is None:
+            QMessageBox.warning(self, "Warning", "Please perform band averaging first.")
+            return
+
+        try:
+            self.pd_window = PolarizationDirectionWindow(dataset=self.bandavg_dataset)
+        except ValueError as error:
+            QMessageBox.warning(self, "Warning", str(error))
+            return
         self.pd_window.show()
 
     def apply_coh_thresh(self) -> None:
