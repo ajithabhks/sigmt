@@ -18,15 +18,17 @@ Selecting another batch of files replaces the current selection and clears its e
 
 Use the **Sounding curve components** dropdown to switch views.
 
-| View | Top panel | Bottom panel |
-| --- | --- | --- |
-| **Zxy–Zyx** | Apparent resistivity | Phase |
-| **Zxx–Zyy** | Apparent resistivity | Phase |
-| **Tzx–Tzy** | Real Tipper | Imaginary Tipper |
+| View | Square marker | Circle marker | Top panel | Bottom panel |
+| --- | --- | --- | --- | --- |
+| **Zxy–Zyx** | Zxy | Zyx | Apparent resistivity | Phase |
+| **Zxx–Zyy** | Zxx | Zyy | Apparent resistivity | Phase |
+| **Tzx–Tzy** | Tzx | Tzy | Real Tipper | Imaginary Tipper |
 
-Each source file keeps the same color across views. Squares mark the first component in the
-dropdown pair, and circles mark the second. Frequency decreases from left to right. Missing
-values leave gaps. An EDI without tipper data still contributes its available impedance points.
+The legend above the panels updates when you switch views. Marker shapes identify components,
+and each source file keeps the same color across views.
+
+Frequency decreases from left to right. Missing values leave gaps. An EDI without tipper data
+still contributes its available impedance points.
 The Zyx plot uses the phase of `−Zyx` for display. Export uses the original impedance values.
 
 Use the plot toolbar to pan and zoom. Click **Reset Axis** to fit the visible points in the

@@ -34,6 +34,7 @@ from matplotlib.backend_bases import MouseButton, MouseEvent
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.collections import PathCollection
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 
 from sigmt.utils.edi import edi_ops
 
@@ -45,6 +46,9 @@ else:
     from calculations import get_res_phase
     from data_checks import find_duplicate_frequencies
     from edi_export import prepare_export_data, write_merged_edi
+
+
+COMPONENT_MARKERS = ("s", "o")
 
 
 @dataclass
@@ -165,7 +169,7 @@ def plot_sounding_curves(
         frequency = rows["frequency_hz"].to_numpy()
         valid_frequency = np.isfinite(frequency) & (frequency > 0)
         plot_colors = component_colors or (source_color, source_color)
-        for component, marker, color in zip(components, ("s", "o"), plot_colors):
+        for component, marker, color in zip(components, COMPONENT_MARKERS, plot_colors):
             real = rows[f"{component}_r"].to_numpy()
             imag = rows[f"{component}_i"].to_numpy()
             if is_tipper:
@@ -362,7 +366,7 @@ class EDIMergerWindow(QMainWindow):
         component_layout.addWidget(self.duplicates_button)
         component_layout.addStretch()
         layout.addLayout(component_layout)
-        self.figure = Figure(tight_layout=True)
+        self.figure = Figure(tight_layout={"rect": (0, 0, 1, 0.9)})
         self.canvas = FigureCanvasQTAgg(figure=self.figure)
         self.canvas.mpl_connect("button_press_event", self.on_plot_click)
         self.canvas.setFocusPolicy(Qt.StrongFocus)
@@ -507,11 +511,24 @@ class EDIMergerWindow(QMainWindow):
         """
         for axis in self.figure.axes:
             axis.remove()
+        for legend in self.figure.legends[:]:
+            legend.remove()
+
+        components = self.component_selector.currentData()
         self.plot_points = plot_sounding_curves(
             frequency_data=self.data,
             figure=self.figure,
-            components=self.component_selector.currentData(),
+            components=components,
         )
+        # Neutral markers identify components while the plotted colors identify source files.
+        markers = [
+            Line2D(
+                xdata=[], ydata=[], marker=marker, linestyle="none", color="0.25",
+                label=component.capitalize(),
+            )
+            for component, marker in zip(components, COMPONENT_MARKERS)
+        ]
+        self.figure.legend(handles=markers, loc="upper center", ncol=2, frameon=False)
         self.plot_toolbar.update()
         self.plot_prompt.hide()
         self.plot_toolbar.show()
