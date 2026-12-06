@@ -29,7 +29,7 @@ from sigmt.core.robust_estimation import RobustEstimation
 from sigmt.gui.about_dialog import AboutDialog
 from sigmt.gui.common.coherency_plot_window import CoherencyPlotWindow
 from sigmt.gui.common.pd_plot_window import PolarizationDirectionWindow
-from sigmt.gui.edi_merger import EDIMerger
+from sigmt.gui.edi_merger.main import EDIMergerWindow
 from sigmt.gui.metronix.metronix_dialogs import LayoutSettingsDialog
 from sigmt.gui.metronix.metronix_dialogs import SelectionDialog
 from sigmt.gui.project_related.create_project import ProjectSetupDialog
@@ -766,6 +766,9 @@ class MainWindow(QMainWindow):
         :rtype: NoneType
 
         """
+        self.fft_length_dropdown.blockSignals(True)
+        self.fft_length_dropdown.clear()
+
         # Reseting some buttons
         self.apply_coh_thresh_button.setText("Apply coherency threshold")
         self.apply_pd_thresh_button.setText("Perform PD thresholding")
@@ -875,19 +878,17 @@ class MainWindow(QMainWindow):
 
                     if len(common_time) == 0:
                         # Continue as local station processing
-                        print("No overlapping time series.")
-                        print("Continuing as local station processing.")
-                        # Write local data to database
-                        ts = f.create_group(f'ts_{num}')
-                        for key in ts_dict.keys():
-                            ts.create_dataset(key, data=ts_dict[key].values)
-                        # Write remote data to database
-                        # Rx
-                        self.header[f'ts_{num}']['rx'] = self.header[f'ts_{num}']['hx']
-                        ts.create_dataset('rx', data=ts_dict['hx'].values)
-                        # Ry
-                        self.header[f'ts_{num}']['ry'] = self.header[f'ts_{num}']['hy']
-                        ts.create_dataset('ry', data=ts_dict['hy'].values)
+                        qapp_instance.processEvents()
+                        progress_dialog.close()
+                        QMessageBox.warning(
+                            self,
+                            "Warning",
+                            "No overlapping time series. "
+                            "\nContinue as local station processing."
+                        )
+                        self.remotesite = None
+                        self.remotesite_dropdown.setCurrentIndex(0)
+                        return
                     else:
                         # Else, use only the overlapping time series
                         ts_dict = {k: v.sel(time=common_time) for k, v in ts_dict.items()}
@@ -921,6 +922,7 @@ class MainWindow(QMainWindow):
         fftlength = utils.get_fftlength(self.procinfo['nsamples_mostly'])
         # Updating FFT length dropdown
         self.fft_length_dropdown.addItems(self.fft_values)
+        self.fft_length_dropdown.blockSignals(False)
         self.fft_length_dropdown.setCurrentIndex(self.fft_length_dropdown.findText(str(fftlength)))
         # Updating parzen window radius
         parzen_radius = utils.get_parzen(self.procinfo['fs'])
@@ -1446,7 +1448,7 @@ class MainWindow(QMainWindow):
         :rtype: NoneType
 
         """
-        self.edi_merger = EDIMerger()
+        self.edi_merger = EDIMergerWindow()
         self.edi_merger.show()
 
     def exit_all(self) -> None:
