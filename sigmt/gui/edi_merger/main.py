@@ -1,3 +1,7 @@
+"""
+Run the EDI Merger window for loading files, editing sounding curves, and exporting responses.
+"""
+
 import sys
 from dataclasses import dataclass
 from pathlib import Path

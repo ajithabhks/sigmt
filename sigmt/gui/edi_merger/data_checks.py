@@ -1,3 +1,7 @@
+"""
+Identify retained component estimates and detect duplicate frequencies.
+"""
+
 from typing import Dict, List, Tuple
 
 import numpy as np

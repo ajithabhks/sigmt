@@ -1,3 +1,7 @@
+"""
+Combine retained component estimates and write the merged EDI file.
+"""
+
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Dict, List, Optional, Tuple
