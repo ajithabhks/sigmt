@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sigmt"
+dynamic = ["version"]
+description = "A tool for magnetotelluric time series processing"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Ajithabh K.S.", email = "ajithabhks@gmail.com" }
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "h5py",
+    "matplotlib>=3.3",
+    "numpy",
+    "pandas",
+    "pyyaml",
+    "PyQt5",
+    "scikit-learn",
+    "scipy",
+    "seaborn",
+    "xarray",
+    "PhoenixGeoPy==1.0.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/ajithabhks/sigmt"
+Issues = "https://github.com/ajithabhks/sigmt/issues"
+
+[project.scripts]
+sigmt = "sigmt.main:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = { attr = "sigmt.__version__.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["sigmt", "sigmt.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+sigmt = ["images/*.ico", "gui/edi_merger/*.md"]
