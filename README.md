@@ -8,7 +8,7 @@ The package currently supports Metronix and Phoenix (MTU-5C) time series formats
 
 ## Installation
 
-Open a terminal, or open Anaconda Prompt if you use Anaconda on Windows.
+Open a terminal, or open Anaconda Prompt if you use Anaconda.
 
 Install SigMT:
 
