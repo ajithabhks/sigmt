@@ -1,6 +1,7 @@
 h5py
 matplotlib>=3.3
 numpy
+packaging
 pandas
 pyyaml
 PyQt5
