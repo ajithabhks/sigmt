@@ -171,9 +171,9 @@ class MainWindow(QMainWindow):
         close_project_action.triggered.connect(self.close_project)
         file.addAction(close_project_action)
 
-        quit_action = QAction("Quit SigMT", self)
-        quit_action.triggered.connect(self.exit_all)
-        file.addAction(quit_action)
+        exit_action = QAction("Exit SigMT", self)
+        exit_action.triggered.connect(self.exit_all)
+        file.addAction(exit_action)
 
         # Creating Edit menubar item
         # -------------------------------
