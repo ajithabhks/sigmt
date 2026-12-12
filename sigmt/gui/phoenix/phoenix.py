@@ -715,29 +715,39 @@ class MainWindow(QMainWindow):
                 self.remotesite_dropdown.setCurrentIndex(0)
                 return
 
-            else:
-                reply = QMessageBox.question(
-                    self,
-                    'Confirm Remote Reference',
-                    f"An overlap of {overlap_hms} (hh:mm:ss) is found based on the start and stop "
-                    f"times in recmeta.json.\n\n"
-                    "Do you want to continue with remote reference processing?",
-                    QMessageBox.Yes | QMessageBox.No,
-                    QMessageBox.Yes
-                )
-
-                if reply == QMessageBox.No:
-                    self.remotesite = None
-                    self.remotesite_dropdown.setCurrentIndex(0)
-                    return
-
-            # Here get unique sampling rates in both
             unique_sampling_rates_rr = phoenix_utils.get_sampling_rate_list(
-                recording_path=self.remotesite_path
+                recording_path=self.remotesite_path,
+            )
+            verified_sampling_rates = sorted(
+                set(unique_samp_values) & set(unique_sampling_rates_rr),
+                key=int,
             )
 
-            verified_sampling_rates = sorted(
-                set(unique_samp_values) | set(unique_sampling_rates_rr))
+            if not verified_sampling_rates:
+                QMessageBox.warning(
+                    self,
+                    "No Shared Sampling Rates",
+                    "The selected stations have no sampling rates in common. "
+                    "Continuing with local-site processing.",
+                )
+                self.remotesite = None
+                self.remotesite_dropdown.setCurrentIndex(0)
+                return
+
+            reply = QMessageBox.question(
+                self,
+                'Confirm Remote Reference',
+                f"An overlap of {overlap_hms} (hh:mm:ss) is found based on the start and stop "
+                f"times in recmeta.json.\n\n"
+                "Do you want to continue with remote reference processing?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.Yes,
+            )
+
+            if reply == QMessageBox.No:
+                self.remotesite = None
+                self.remotesite_dropdown.setCurrentIndex(0)
+                return
 
         else:
             self.recmeta_data_remote = None
