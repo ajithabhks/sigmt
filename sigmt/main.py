@@ -4,14 +4,16 @@ This is the first landing window for the SigMT
 
 import json
 import sys
+from functools import partial
 
 from packaging.version import Version
-from PyQt5.QtCore import Qt, QTimer, QUrl
+from PyQt5.QtCore import QEvent, QObject, Qt, QTimer, QUrl
 from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PyQt5.QtWidgets import (
     QApplication,
     QDialog,
     QLabel,
+    QMainWindow,
     QMenuBar,
     QMessageBox,
     QPushButton,
@@ -42,7 +44,7 @@ class Welcome(QDialog):
         super().__init__()
         self.metronix_button = None
         self.phoenix_button = None
-        self.main_window = None
+        self.main_window: QMainWindow | None = None
         self.update_network = QNetworkAccessManager(self)
         self.init_ui()
 
@@ -61,6 +63,7 @@ class Welcome(QDialog):
         self.check_updates_action = help_menu.addAction('Check for Updates')
         self.check_updates_action.triggered.connect(self.check_for_updates)
         layout.setMenuBar(menu_bar)
+
 
         layout.addStretch()
         # Add a welcome message label
@@ -160,23 +163,79 @@ class Welcome(QDialog):
 
     def open_metronix_main_window(self) -> None:
         """
-        To open the metronix specific main window and close welcome page
+        Open the Metronix processing window.
 
         :return: None
+        :rtype: NoneType
+
         """
-        self.main_window = metronix.MainWindow()
-        self.main_window.show()
-        self.close()
+        self._open_instrument_window(window=metronix.MainWindow())
 
     def open_phoenix_main_window(self) -> None:
         """
-        To open the phoenix specific main window and close welcome page
+        Open the Phoenix processing window.
 
         :return: None
+        :rtype: NoneType
+
         """
-        self.main_window = phoenix.MainWindow()
-        self.main_window.show()
-        self.close()
+        self._open_instrument_window(window=phoenix.MainWindow())
+
+    def _open_instrument_window(
+        self,
+        window: QMainWindow,
+    ) -> None:
+        """
+        Show an instrument window and hide the instrument picker.
+
+        :param window: Instrument processing window
+        :type window: QMainWindow
+        :return: None
+        :rtype: NoneType
+
+        """
+        self.main_window = window
+        window.installEventFilter(self)
+        window.setAttribute(Qt.WA_DeleteOnClose)
+        window.destroyed.connect(partial(self._clear_instrument_window, window=window))
+        window.show()
+        self.hide()
+
+    def _clear_instrument_window(
+        self,
+        window: QMainWindow,
+    ) -> None:
+        """
+        Release the reference to a destroyed instrument window.
+
+        :param window: Instrument processing window that was destroyed
+        :type window: QMainWindow
+        :return: None
+        :rtype: NoneType
+
+        """
+        if self.main_window is window:
+            self.main_window = None
+
+    def eventFilter(
+        self,
+        watched: QObject,
+        event: QEvent,
+    ) -> bool:
+        """
+        Restore the instrument picker when the processing window closes.
+
+        :param watched: Object receiving the event
+        :type watched: QObject
+        :param event: Event being delivered
+        :type event: QEvent
+        :return: Whether the event was handled by the filter
+        :rtype: bool
+
+        """
+        if watched is self.main_window and event.type() == QEvent.Close:
+            self.show()
+        return super().eventFilter(watched, event)
 
 
 def main() -> None:
