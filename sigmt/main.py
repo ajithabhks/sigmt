@@ -152,14 +152,24 @@ class Welcome(QDialog):
             return
 
         if latest_version > Version(version=__version__):
-            message = (
+            command = 'pip install --upgrade sigmt'
+            dialog = QMessageBox(parent=self)
+            dialog.setIcon(QMessageBox.Information)
+            dialog.setWindowTitle(title)
+            dialog.setText(
                 f'SigMT {latest_version} is available. You have SigMT {__version__}.\n\n'
-                'To update, run this command in the environment where you installed SigMT:\n'
-                'pip install --upgrade sigmt'
+                'Run this command in the environment where you installed SigMT.\n\n'
+                f'{command}'
             )
+            dialog.setStandardButtons(QMessageBox.Ok)
+            dialog.setDefaultButton(QMessageBox.Ok)
+            copy_button = dialog.addButton('Copy Command', QMessageBox.ActionRole)
+            dialog.exec_()
+            if dialog.clickedButton() is copy_button:
+                QApplication.clipboard().setText(command)
         else:
             message = f'You are up to date. Installed version: {__version__}.'
-        QMessageBox.information(self, title, message)
+            QMessageBox.information(self, title, message)
 
     def open_metronix_main_window(self) -> None:
         """
