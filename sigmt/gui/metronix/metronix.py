@@ -239,7 +239,7 @@ class MainWindow(QMainWindow):
         section1_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
         # Subsection 2
-        section2 = QGroupBox("Decimation")
+        section2 = QGroupBox("Decimation (optional)")
         section2_layout = QGridLayout()
         section2_layout.addWidget(QLabel("Select Decimation from the list:"), 0, 0)
         self.decimation_list_dropdown = QComboBox()
