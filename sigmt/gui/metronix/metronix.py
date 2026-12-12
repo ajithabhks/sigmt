@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (QMainWindow, QAction, QFileDialog, QMessageBox,
                              QWidget, QVBoxLayout, QComboBox, QLabel,
                              QPushButton, QHBoxLayout, QRadioButton, QGroupBox,
                              QGridLayout, QLineEdit, QSizePolicy, QDialog,
-                             QApplication, QProgressDialog)
+                             QApplication, QProgressDialog, QMenuBar)
 from scipy import signal
 
 from sigmt.core import data_selection_tools as dstools
@@ -52,12 +52,29 @@ class MainWindow(QMainWindow):
 
     """
 
-    def __init__(self):
+    def __init__(
+        self,
+    ) -> None:
         """
-        Constructor
+        Initialize the Metronix processing window.
+
+        :return: None
+        :rtype: NoneType
 
         """
         super().__init__()
+        self._reset_project()
+
+    def _reset_project(
+        self,
+    ) -> None:
+        """
+        Clear the project state and rebuild the processing controls.
+
+        :return: None
+        :rtype: NoneType
+
+        """
         self.notch_status = None
         self.md_threshold_entry = None
         self.coh_plot_button = None
@@ -138,7 +155,8 @@ class MainWindow(QMainWindow):
         self.setGeometry(100, 100, 700, 500)
 
         # Creating a menubar
-        self.menubar = self.menuBar()
+        self.menubar = QMenuBar(self)
+        self.setMenuBar(self.menubar)
 
         # Creating File menubar item
         # -------------------------------
@@ -156,7 +174,7 @@ class MainWindow(QMainWindow):
         close_project_action.triggered.connect(self.close_project)
         file.addAction(close_project_action)
 
-        exit_action = QAction("Exit", self)
+        exit_action = QAction("Exit SigMT", self)
         exit_action.triggered.connect(self.exit_all)
         file.addAction(exit_action)
 
@@ -481,17 +499,17 @@ class MainWindow(QMainWindow):
         except:
             QMessageBox.warning(self, "Warning", "Not a valid SigMT Project")
 
-    def close_project(self) -> None:
+    def close_project(
+        self,
+    ) -> None:
         """
-        Closes the current project and re-opens the MainWindow.
+        Close the current project and reset the processing window.
 
         :return: None
         :rtype: NoneType
 
         """
-        self.close()
-        self.__init__()
-        self.show()
+        self._reset_project()
 
     def edit_project_setup(self) -> None:
         """
@@ -1451,16 +1469,14 @@ class MainWindow(QMainWindow):
         self.edi_merger = EDIMergerWindow()
         self.edi_merger.show()
 
-    def exit_all(self) -> None:
+    def exit_all(
+        self,
+    ) -> None:
         """
         Close the application.
-
-        This method is used to exit the application by closing the main window.
-        It calls the self.close() method, which typically triggers the
-        application to terminate.
 
         :return: None
         :rtype: NoneType
 
         """
-        self.close()
+        QApplication.quit()
