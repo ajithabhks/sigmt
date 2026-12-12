@@ -1095,7 +1095,11 @@ class MainWindow(QMainWindow):
         self.fft_length_dropdown.addItems(fft_values)
         if self.file_type == 'decimated_continuous':
             idx = self.fft_length_dropdown.findText(str(fftlength))
-            self.fft_length_dropdown.setCurrentIndex(idx if idx >= 0 else len(fft_values) - 1)
+            if idx >= 0:
+                self.fft_length_dropdown.setCurrentIndex(idx)
+            else:
+                # FFT lengths are listed largest to smallest, so select the smallest available.
+                self.fft_length_dropdown.setCurrentIndex(len(fft_values) - 1)
         elif self.file_type == 'decimated_segmented':
             self.fft_length_dropdown.setCurrentIndex(0)
         self.fft_length_dropdown.blockSignals(False)
