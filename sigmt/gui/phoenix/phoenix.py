@@ -222,7 +222,7 @@ class MainWindow(QMainWindow):
         section1_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
         # Subsection 2
-        section2 = QGroupBox("Decimation")
+        section2 = QGroupBox("Decimation (optional)")
         section2_layout = QGridLayout()
         section2_layout.addWidget(QLabel("Select Decimation from the list:"), 0, 0)
         self.decimation_list_dropdown = QComboBox()
@@ -233,6 +233,10 @@ class MainWindow(QMainWindow):
         section2_layout.addWidget(self.decimate_button, 0, 2)
         self.new_fs = QLabel()
         section2_layout.addWidget(self.new_fs, 0, 3)
+        section2_layout.addWidget(
+            QLabel("To keep the original sampling rate, continue to Parameter Selection."),
+            1, 0, 1, 4,
+        )
         section2.setLayout(section2_layout)
         section2_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
@@ -711,29 +715,39 @@ class MainWindow(QMainWindow):
                 self.remotesite_dropdown.setCurrentIndex(0)
                 return
 
-            else:
-                reply = QMessageBox.question(
-                    self,
-                    'Confirm Remote Reference',
-                    f"An overlap of {overlap_hms} (hh:mm:ss) is found based on the start and stop "
-                    f"times in recmeta.json.\n\n"
-                    "Do you want to continue with remote reference processing?",
-                    QMessageBox.Yes | QMessageBox.No,
-                    QMessageBox.Yes
-                )
-
-                if reply == QMessageBox.No:
-                    self.remotesite = None
-                    self.remotesite_dropdown.setCurrentIndex(0)
-                    return
-
-            # Here get unique sampling rates in both
             unique_sampling_rates_rr = phoenix_utils.get_sampling_rate_list(
-                recording_path=self.remotesite_path
+                recording_path=self.remotesite_path,
+            )
+            verified_sampling_rates = sorted(
+                set(unique_samp_values) & set(unique_sampling_rates_rr),
+                key=int,
             )
 
-            verified_sampling_rates = sorted(
-                set(unique_samp_values) | set(unique_sampling_rates_rr))
+            if not verified_sampling_rates:
+                QMessageBox.warning(
+                    self,
+                    "No Shared Sampling Rates",
+                    "The selected stations have no sampling rates in common. "
+                    "Continuing with local-site processing.",
+                )
+                self.remotesite = None
+                self.remotesite_dropdown.setCurrentIndex(0)
+                return
+
+            reply = QMessageBox.question(
+                self,
+                'Confirm Remote Reference',
+                f"An overlap of {overlap_hms} (hh:mm:ss) is found based on the start and stop "
+                f"times in recmeta.json.\n\n"
+                "Do you want to continue with remote reference processing?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.Yes,
+            )
+
+            if reply == QMessageBox.No:
+                self.remotesite = None
+                self.remotesite_dropdown.setCurrentIndex(0)
+                return
 
         else:
             self.recmeta_data_remote = None
@@ -1028,7 +1042,9 @@ class MainWindow(QMainWindow):
         progress_dialog.close()
         qapp_instance.processEvents()
 
-    def decimate(self) -> None:
+    def decimate(
+        self,
+    ) -> None:
         """
         Decimate the time series.
 
@@ -1039,74 +1055,66 @@ class MainWindow(QMainWindow):
         # Reseting some buttons
         self.apply_coh_thresh_button.setText("Apply coherency threshold")
         self.apply_pd_thresh_button.setText("Perform PD thresholding")
-        #
-        if self.localsite is None:
-            QMessageBox.warning(self, 'Warning', "Please choose local and/or remote site.")
+        if not self.time_series or self.localsite is None:
+            QMessageBox.warning(self, 'Warning', "Please read time series first.")
             return
+
+        progress_dialog = QProgressDialog("Performing Decimation...", None, 0, 0, self)
+        progress_dialog.setWindowModality(Qt.WindowModal)
+        progress_dialog.setWindowTitle("Please wait")
+        progress_dialog.show()
+        qapp_instance = QApplication.instance()
+        qapp_instance.processEvents()
         try:
-            progress_dialog = QProgressDialog("Performing Decimation...", None, 0, 1, self)
-            progress_dialog.setWindowModality(Qt.WindowModal)
-            progress_dialog.setWindowTitle("Please wait")
-            progress_dialog.show()
-            # This is important to show the progress bar and GUI not to freeze
-            qapp_instance = QApplication.instance()
-            qapp_instance.processEvents()
             decimation_factor = int(self.decimation_list_dropdown.currentText())
+            decimated_time_series = {}
+            for run, run_data in self.time_series.items():
+                decimated_time_series[run] = {
+                    channel: signal.decimate(x=samples, q=decimation_factor, ftype='iir')
+                    if isinstance(samples, np.ndarray) else samples
+                    for channel, samples in run_data.items()
+                }
 
-            for ts in self.time_series:
-                for channel in self.time_series[ts]:
-                    self.time_series[ts][channel] = signal.decimate(
-                        self.time_series[ts][channel][:],
-                        decimation_factor,
-                        n=None,
-                        ftype='iir'
-                    )
+            first_run = next(iter(decimated_time_series.values()))
+            first_array = next(
+                samples for samples in first_run.values() if isinstance(samples, np.ndarray)
+            )
+            num_samples = first_array.shape[0]
+            fftlength = utils.get_fftlength(nofsamples=num_samples)
+            fft_values = [v for v in self.fft_values if int(v) <= num_samples]
+            if not fft_values:
+                raise ValueError(
+                    "Decimation would leave too few samples for the available FFT lengths."
+                )
+            sampling_frequency = self.procinfo['fs'] / decimation_factor
+            parzen_radius = utils.get_parzen(fs=sampling_frequency)
+        except Exception as error:
+            progress_dialog.close()
+            QMessageBox.critical(self, "Error", f"An error occurred during decimation: {error}")
+            return
 
-            self.procinfo['fs'] = self.procinfo['fs'] / decimation_factor
-            self.new_fs.setText(f"Now sampling frequency is {self.procinfo['fs']} Hz")
-            self.new_fs.show()
+        progress_dialog.close()
+        self.time_series = decimated_time_series
+        self.procinfo['fs'] = sampling_frequency
+        self.procinfo['nsamples_mostly'] = num_samples
+        self.new_fs.setText(f"Now sampling frequency is {sampling_frequency} Hz")
+        self.new_fs.show()
 
-            first_run = next(iter(self.time_series.values()))
-            first_array = next(iter(first_run.values()))
-            self.procinfo['nsamples_mostly'] = first_array.shape[0]
-
-            fftlength = utils.get_fftlength(self.procinfo['nsamples_mostly'])
-
-            # Updating FFT length dropdown
-            fft_values = [
-                v for v in self.fft_values
-                if int(v) <= self.procinfo["nsamples_mostly"]
-            ]
-
-            # Replace existing items
-            self.fft_length_dropdown.blockSignals(True)
-            self.fft_length_dropdown.clear()
-            self.fft_length_dropdown.addItems([str(v) for v in fft_values])
-
-            if self.file_type == 'decimated_continuous':
-                # Select fftlength if present, otherwise pick a sensible fallback
-                idx = self.fft_length_dropdown.findText(str(fftlength))
-                if idx >= 0:
-                    self.fft_length_dropdown.setCurrentIndex(idx)
-                else:
-                    # fallback: last item (largest) if any
-                    if self.fft_length_dropdown.count() > 0:
-                        self.fft_length_dropdown.setCurrentIndex(
-                            self.fft_length_dropdown.count() - 1)
-            elif self.file_type == 'decimated_segmented':
-                self.fft_length_dropdown.setCurrentIndex(0)
-
-            self.fft_length_dropdown.blockSignals(False)
-
-            # Updating parzen window radius
-            parzen_radius = utils.get_parzen(self.procinfo['fs'])
-            self.parzen_radius_entry.setText(str(parzen_radius))
-            #
-            progress_dialog.setValue(1)
-            qapp_instance.processEvents()
-            QMessageBox.information(self, "Done", "Decimation done!")
-        except Exception as e:
-            QMessageBox.critical(self, "Error", f"An error occurred while decimation: {e}")
+        self.fft_length_dropdown.blockSignals(True)
+        self.fft_length_dropdown.clear()
+        self.fft_length_dropdown.addItems(fft_values)
+        if self.file_type == 'decimated_continuous':
+            idx = self.fft_length_dropdown.findText(str(fftlength))
+            if idx >= 0:
+                self.fft_length_dropdown.setCurrentIndex(idx)
+            else:
+                # FFT lengths are listed largest to smallest, so select the smallest available.
+                self.fft_length_dropdown.setCurrentIndex(len(fft_values) - 1)
+        elif self.file_type == 'decimated_segmented':
+            self.fft_length_dropdown.setCurrentIndex(0)
+        self.fft_length_dropdown.blockSignals(False)
+        self.parzen_radius_entry.setText(str(parzen_radius))
+        QMessageBox.information(self, "Done", "Decimation done!")
 
     def handle_radio_button(self) -> None:
         """
