@@ -6,17 +6,19 @@ SigMT is an open-source Python package developed for the processing of magnetote
 
 The package currently supports Metronix and Phoenix (MTU-5C) time series formats through a graphical user interface.
 
-## How to install?
+## Installation
 
-Open anaconda prompt and type:
+Open a terminal, or open Anaconda Prompt if you use Anaconda on Windows.
 
-```
+Install SigMT:
+
+```sh
 pip install sigmt
 ```
 
-After installation, type:
+Launch SigMT:
 
-```
+```sh
 sigmt
 ```
 
