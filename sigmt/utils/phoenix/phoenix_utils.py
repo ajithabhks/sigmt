@@ -414,14 +414,15 @@ def optimize_time_series_dict(
 
     optimized_time_series_dict = {}
 
-    for run in time_series_dict:
+    for run, run_data in time_series_dict.items():
         optimized_time_series_dict[run] = {}
-        for channel in time_series_dict[run]:
-            optimized_time_series_dict[run][channel] = utils.reshape_array_with_overlap(
-                window_length=fft_length,
-                overlap=overlap,
-                data=time_series_dict[run][channel]
-            )
+        for channel, samples in run_data.items():
+            if isinstance(samples, np.ndarray):
+                optimized_time_series_dict[run][channel] = utils.reshape_array_with_overlap(
+                    window_length=fft_length,
+                    overlap=overlap,
+                    data=samples,
+                )
 
     del time_series_dict
 
