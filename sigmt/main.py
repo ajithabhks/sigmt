@@ -147,7 +147,7 @@ class Welcome(QDialog):
             QMessageBox.warning(
                 self,
                 title,
-                'Could not check for updates. Please try again later.',
+                'Could not check for updates. Check your internet connection or try again later.',
             )
             return
 
