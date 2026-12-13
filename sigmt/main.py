@@ -2,12 +2,26 @@
 This is the first landing window for the SigMT
 """
 
+import json
 import sys
 from functools import partial
 
-from PyQt5.QtCore import QEvent, QObject, Qt
-from PyQt5.QtWidgets import QApplication, QPushButton, QDialog, QVBoxLayout, QLabel, QMainWindow
+from packaging.utils import parse_sdist_filename, parse_wheel_filename
+from packaging.version import Version
+from PyQt5.QtCore import QEvent, QObject, Qt, QTimer, QUrl
+from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
+from PyQt5.QtWidgets import (
+    QApplication,
+    QDialog,
+    QLabel,
+    QMainWindow,
+    QMenuBar,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+)
 
+from sigmt.__version__ import __version__
 from sigmt.gui.metronix import metronix
 from sigmt.gui.common.icons import get_app_icon
 from sigmt.gui.phoenix import phoenix
@@ -32,6 +46,7 @@ class Welcome(QDialog):
         self.metronix_button = None
         self.phoenix_button = None
         self.main_window: QMainWindow | None = None
+        self.update_network = QNetworkAccessManager(self)
         self.init_ui()
 
     def init_ui(self) -> None:
@@ -44,6 +59,15 @@ class Welcome(QDialog):
         self.setWindowIcon(get_app_icon())
         self.setGeometry(100, 100, 500, 500)
         layout = QVBoxLayout()
+        menu_bar = QMenuBar(self)
+        file_menu = menu_bar.addMenu('&File')
+        exit_action = file_menu.addAction('E&xit')
+        exit_action.triggered.connect(self.close)
+        help_menu = menu_bar.addMenu('&Help')
+        self.check_updates_action = help_menu.addAction('Check for Updates')
+        self.check_updates_action.triggered.connect(self.check_for_updates)
+        layout.setMenuBar(menu_bar)
+
 
         layout.addStretch()
         # Add a welcome message label
@@ -72,6 +96,94 @@ class Welcome(QDialog):
 
         self.metronix_button.clicked.connect(self.open_metronix_main_window)
         self.phoenix_button.clicked.connect(self.open_phoenix_main_window)
+
+    def check_for_updates(
+        self,
+    ) -> None:
+        """
+        Request SigMT release information from PyPI without blocking the window.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        self.check_updates_action.setEnabled(False)
+        request = QNetworkRequest(url=QUrl('https://pypi.org/simple/sigmt/'))
+        request.setRawHeader(b'Accept', b'application/vnd.pypi.simple.v1+json')
+        reply = self.update_network.get(request)
+
+        timeout = QTimer(reply)
+        timeout.setSingleShot(True)
+        timeout.timeout.connect(reply.abort)
+        reply.finished.connect(timeout.stop)
+        reply.finished.connect(lambda: self.show_update_result(reply=reply))
+        reply.finished.connect(reply.deleteLater)
+        timeout.start(5000)
+
+    def show_update_result(
+        self,
+        reply: QNetworkReply,
+    ) -> None:
+        """
+        Report whether PyPI has a newer stable SigMT release.
+
+        :param reply: Completed PyPI request
+        :type reply: QNetworkReply
+        :return: None
+        :rtype: NoneType
+
+        """
+        self.check_updates_action.setEnabled(True)
+        if not self.isVisible():
+            return
+
+        title = 'SigMT Updates'
+        try:
+            if reply.error() != QNetworkReply.NoError:
+                raise ValueError('PyPI request failed')
+            distributions = json.loads(bytes(reply.readAll()))['files']
+            stable_versions = []
+            for distribution in distributions:
+                if distribution.get('yanked', False):
+                    continue
+                filename = distribution['filename']
+                try:
+                    if filename.endswith('.whl'):
+                        _, version, _, _ = parse_wheel_filename(filename=filename)
+                    else:
+                        _, version = parse_sdist_filename(filename=filename)
+                except ValueError:
+                    continue
+                if not version.is_prerelease:
+                    stable_versions.append(version)
+            latest_version = max(stable_versions)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            QMessageBox.warning(
+                self,
+                title,
+                'Could not check for updates. Check your internet connection or try again later.',
+            )
+            return
+
+        if latest_version > Version(version=__version__):
+            command = 'pip install --upgrade sigmt'
+            dialog = QMessageBox(parent=self)
+            dialog.setIcon(QMessageBox.Information)
+            dialog.setWindowTitle(title)
+            dialog.setText(
+                f'SigMT {latest_version} is available. You have SigMT {__version__}.\n\n'
+                'Run this command in the environment where you installed SigMT.\n\n'
+                f'{command}'
+            )
+            dialog.setStandardButtons(QMessageBox.Ok)
+            dialog.setDefaultButton(QMessageBox.Ok)
+            copy_button = dialog.addButton('Copy Command', QMessageBox.ActionRole)
+            dialog.exec_()
+            if dialog.clickedButton() is copy_button:
+                QApplication.clipboard().setText(command)
+        else:
+            message = f'You are up to date. Installed version: {__version__}.'
+            QMessageBox.information(self, title, message)
 
     def open_metronix_main_window(self) -> None:
         """
