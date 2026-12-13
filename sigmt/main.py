@@ -6,6 +6,7 @@ import json
 import sys
 from functools import partial
 
+from packaging.utils import parse_sdist_filename, parse_wheel_filename
 from packaging.version import Version
 from PyQt5.QtCore import QEvent, QObject, Qt, QTimer, QUrl
 from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
@@ -107,7 +108,8 @@ class Welcome(QDialog):
 
         """
         self.check_updates_action.setEnabled(False)
-        request = QNetworkRequest(url=QUrl('https://pypi.org/pypi/sigmt/json'))
+        request = QNetworkRequest(url=QUrl('https://pypi.org/simple/sigmt/'))
+        request.setRawHeader(b'Accept', b'application/vnd.pypi.simple.v1+json')
         reply = self.update_network.get(request)
 
         timeout = QTimer(reply)
@@ -139,11 +141,20 @@ class Welcome(QDialog):
         try:
             if reply.error() != QNetworkReply.NoError:
                 raise ValueError('PyPI request failed')
-            releases = json.loads(bytes(reply.readAll()))['releases']
+            distributions = json.loads(bytes(reply.readAll()))['files']
             stable_versions = []
-            for number, files in releases.items():
-                version = Version(version=number)
-                if not version.is_prerelease and any(not file['yanked'] for file in files):
+            for distribution in distributions:
+                if distribution.get('yanked', False):
+                    continue
+                filename = distribution['filename']
+                try:
+                    if filename.endswith('.whl'):
+                        _, version, _, _ = parse_wheel_filename(filename=filename)
+                    else:
+                        _, version = parse_sdist_filename(filename=filename)
+                except ValueError:
+                    continue
+                if not version.is_prerelease:
                     stable_versions.append(version)
             latest_version = max(stable_versions)
         except (AttributeError, KeyError, TypeError, ValueError):

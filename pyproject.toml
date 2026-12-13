@@ -23,7 +23,7 @@ dependencies = [
     "h5py",
     "matplotlib>=3.3",
     "numpy",
-    "packaging",
+    "packaging>=21.0",
     "pandas",
     "pyyaml",
     "PyQt5",
