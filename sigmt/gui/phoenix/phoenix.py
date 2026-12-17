@@ -280,13 +280,11 @@ class MainWindow(QMainWindow):
         section3_layout.addWidget(self.fft_length_dropdown, 1, 1)
         section3_layout.addWidget(QLabel("Parzen window radius"), 1, 2)
         self.parzen_radius_entry = QLineEdit()
-        section3_layout.addWidget(self.parzen_radius_entry, 1, 3)
-        section3_layout.addWidget(QLabel("Mahalanobis Distance threshold"), 2, 0)
-        self.md_threshold_entry = QLineEdit()
-        section3_layout.addWidget(self.md_threshold_entry, 2, 1)
+        self.parzen_radius_entry.setFixedWidth(100)
+        section3_layout.addWidget(self.parzen_radius_entry, 1, 3, alignment=Qt.AlignLeft)
         self.save_parameters_button = QPushButton("Save Parameters")
         self.save_parameters_button.clicked.connect(self.save_parameters)
-        section3_layout.addWidget(self.save_parameters_button, 3, 0)
+        section3_layout.addWidget(self.save_parameters_button, 2, 0)
         #
         section3.setLayout(section3_layout)
         section3_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -356,6 +354,14 @@ class MainWindow(QMainWindow):
         self.clear_pd_thresh_button.clicked.connect(self.clear_pd_thresh)
         section5_pd_layout.addWidget(self.clear_pd_thresh_button)
         section5_layout.addLayout(section5_pd_layout)
+        # --- Mahalanobis distance ---
+        section5_md_layout = QHBoxLayout()
+        section5_md_layout.addWidget(QLabel("Mahalanobis Distance threshold"))
+        self.md_threshold_entry = QLineEdit()
+        self.md_threshold_entry.setFixedWidth(100)
+        section5_md_layout.addWidget(self.md_threshold_entry)
+        section5_md_layout.addStretch()
+        section5_layout.addLayout(section5_md_layout)
         # --------
         section5.setLayout(section5_layout)
         section5_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -1175,7 +1181,6 @@ class MainWindow(QMainWindow):
                 self.procinfo['processing_mode'] = self.project_setup['processing_mode']
                 self.procinfo['fft_length'] = int(self.fft_length_dropdown.currentText())
                 self.procinfo['parzen_radius'] = float(self.parzen_radius_entry.text())
-                self.procinfo['md_thresh'] = float(self.md_threshold_entry.text())
                 self.procinfo['notch_frequency'] = float(self.project_setup['notch_frequency'])
                 self.procinfo['target_frequency_table_type'] = self.project_setup[
                     'target_frequency_table_type'].lower()
@@ -1529,6 +1534,15 @@ class MainWindow(QMainWindow):
 
         """
         if self.bandavg_dataset:
+            try:
+                self.procinfo['md_thresh'] = float(self.md_threshold_entry.text())
+            except ValueError:
+                QMessageBox.warning(
+                    self, "Invalid threshold", "Enter a numeric Mahalanobis Distance threshold."
+                )
+                self.md_threshold_entry.setFocus()
+                return
+
             progress_dialog = QProgressDialog("Performing Robust Estimation...", None, 0, 1, self)
             progress_dialog.setWindowModality(Qt.WindowModal)
             progress_dialog.setWindowTitle("Please wait")
@@ -1538,7 +1552,10 @@ class MainWindow(QMainWindow):
             qapp_instance.processEvents()
 
             # Perform the robust estimation
-            estimation_instance = RobustEstimation(self.procinfo, self.bandavg_dataset)
+            estimation_instance = RobustEstimation(
+                procinfo=self.procinfo,
+                dataset=self.bandavg_dataset,
+            )
             self.estimates = estimation_instance.estimates
 
             progress_dialog.setValue(1)
