@@ -36,6 +36,8 @@ from sigmt.utils import utils
 from sigmt.utils.edi import edi_ops
 from sigmt.utils.phoenix import phoenix_utils
 
+DEFAULT_MAHALANOBIS_THRESHOLD = "1.5"
+
 if hasattr(Qt, 'AA_EnableHighDpiScaling'):
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
 
@@ -73,7 +75,6 @@ class MainWindow(QMainWindow):
 
         """
         self.notch_status = None
-        self.md_threshold_entry = None
         self.coh_plot_button = None
         self.pd_plot_button = None
         self.about_dialog = None
@@ -356,10 +357,15 @@ class MainWindow(QMainWindow):
         section5_layout.addLayout(section5_pd_layout)
         # --- Mahalanobis distance ---
         section5_md_layout = QHBoxLayout()
-        section5_md_layout.addWidget(QLabel("Mahalanobis Distance threshold"))
-        self.md_threshold_entry = QLineEdit()
-        self.md_threshold_entry.setFixedWidth(100)
-        section5_md_layout.addWidget(self.md_threshold_entry)
+        section5_md_layout.addWidget(QLabel("Mahalanobis Distance Threshold:"))
+        self.md_threshold_entries: dict[str, QLineEdit] = {}
+        for channel, label in (("ex", "Zxx-Zxy"), ("ey", "Zyx-Zyy"), ("hz", "Tx-Ty")):
+            entry = QLineEdit(DEFAULT_MAHALANOBIS_THRESHOLD)
+            entry.setAccessibleName(label)
+            entry.setFixedWidth(100)
+            section5_md_layout.addWidget(QLabel(label))
+            section5_md_layout.addWidget(entry)
+            self.md_threshold_entries[channel] = entry
         section5_md_layout.addStretch()
         section5_layout.addLayout(section5_md_layout)
         # --------
@@ -477,7 +483,8 @@ class MainWindow(QMainWindow):
         self.new_fs.hide()
         self.fft_length_dropdown.clear()
         self.parzen_radius_entry.clear()
-        self.md_threshold_entry.clear()
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
         #
         # Prompt user to select project directory
         self.project_dir = QFileDialog.getExistingDirectory(
@@ -571,7 +578,8 @@ class MainWindow(QMainWindow):
         self.new_fs.hide()
         self.fft_length_dropdown.clear()
         self.parzen_radius_entry.clear()
-        self.md_threshold_entry.clear()
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
 
         try:
             self.localsite_dropdown.currentIndexChanged.disconnect(self.site_dropdown_changed)
@@ -616,7 +624,8 @@ class MainWindow(QMainWindow):
         self.new_fs.hide()
         self.fft_length_dropdown.clear()
         self.parzen_radius_entry.clear()
-        self.md_threshold_entry.clear()
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
 
         self.localsite = self.localsite_dropdown.currentText()
         self.localsite_path = os.path.join(
@@ -1069,7 +1078,8 @@ class MainWindow(QMainWindow):
         parzen_radius = utils.get_parzen(self.procinfo['fs'])
         self.parzen_radius_entry.setText(str(parzen_radius))
         # Updating MD thresholds
-        self.md_threshold_entry.setText(str(1.5))
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
 
         progress_dialog.close()
         qapp_instance.processEvents()
@@ -1534,14 +1544,20 @@ class MainWindow(QMainWindow):
 
         """
         if self.bandavg_dataset:
-            try:
-                self.procinfo['md_thresh'] = float(self.md_threshold_entry.text())
-            except ValueError:
-                QMessageBox.warning(
-                    self, "Invalid threshold", "Enter a numeric Mahalanobis Distance threshold."
-                )
-                self.md_threshold_entry.setFocus()
-                return
+            thresholds = {}
+            for channel, entry in self.md_threshold_entries.items():
+                try:
+                    thresholds[f'md_thresh_{channel}'] = float(entry.text())
+                except ValueError:
+                    QMessageBox.warning(
+                        self,
+                        "Invalid threshold",
+                        f"Enter a numeric Mahalanobis Distance threshold for "
+                        f"{entry.accessibleName()}.",
+                    )
+                    entry.setFocus()
+                    return
+            self.procinfo.update(thresholds)
 
             progress_dialog = QProgressDialog("Performing Robust Estimation...", None, 0, 1, self)
             progress_dialog.setWindowModality(Qt.WindowModal)
