@@ -313,14 +313,25 @@ class MainWindow(QMainWindow):
         section4.setLayout(section4_layout)
         section4_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
+        bandavg_row = QHBoxLayout()
+        bandavg_row.addWidget(section4)
+
+        data_inspection = QGroupBox("Coherency and Polarization")
+        data_inspection_layout = QHBoxLayout(data_inspection)
+        self.coh_plot_button = QPushButton("Check Coherency Plots")
+        self.coh_plot_button.clicked.connect(self.open_coh_viewer)
+        data_inspection_layout.addWidget(self.coh_plot_button)
+        self.pd_plot_button = QPushButton("Check Polarization Direction (PD) Plots")
+        self.pd_plot_button.clicked.connect(self.open_pd_viewer)
+        data_inspection_layout.addWidget(self.pd_plot_button)
+        data_inspection_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        bandavg_row.addWidget(data_inspection, stretch=1)
+
         # Subsection 5
         section5 = QGroupBox("Data Selection")
         section5_layout = QVBoxLayout()
         # --- Coherency ---
         section5_coh_layout = QHBoxLayout()
-        self.coh_plot_button = QPushButton("Check Coherency Plots")
-        self.coh_plot_button.clicked.connect(self.open_coh_viewer)
-        section5_coh_layout.addWidget(self.coh_plot_button)
         section5_coh_layout.addWidget(QLabel("Coherency Threshold"))
         self.coherency_threshold_edit = QLineEdit()
         self.coherency_threshold_edit.setText("0.9")
@@ -338,9 +349,6 @@ class MainWindow(QMainWindow):
         section5_layout.addLayout(section5_coh_layout)
         # --- Polarization direction ---
         section5_pd_layout = QHBoxLayout()
-        self.pd_plot_button = QPushButton("Check Polarization Direction (PD) Plots")
-        self.pd_plot_button.clicked.connect(self.open_pd_viewer)
-        section5_pd_layout.addWidget(self.pd_plot_button)
         section5_pd_layout.addWidget(QLabel("PD Min:"))
         self.pd_min_edit = QLineEdit()
         self.pd_min_edit.setText("-10")
@@ -419,7 +427,7 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(section1)
         main_layout.addWidget(section2)
         main_layout.addWidget(section3)
-        main_layout.addWidget(section4)
+        main_layout.addLayout(bandavg_row)
         main_layout.addWidget(section5)
         main_layout.addLayout(club_six_seven_eight)
         main_layout.setAlignment(Qt.AlignTop)
