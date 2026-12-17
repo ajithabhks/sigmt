@@ -39,6 +39,8 @@ from sigmt.utils.edi import edi_ops
 from sigmt.utils.metronix import cal_from_metronix_txt
 from sigmt.utils.metronix import metronix_utils
 
+DEFAULT_MAHALANOBIS_THRESHOLD = "1.5"
+
 if hasattr(Qt, 'AA_EnableHighDpiScaling'):
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
 
@@ -76,7 +78,6 @@ class MainWindow(QMainWindow):
 
         """
         self.notch_status = None
-        self.md_threshold_entry = None
         self.coh_plot_button = None
         self.pd_plot_button = None
         self.about_dialog = None
@@ -293,13 +294,11 @@ class MainWindow(QMainWindow):
         section3_layout.addWidget(self.fft_length_dropdown, 1, 1)
         section3_layout.addWidget(QLabel("Parzen window radius"), 1, 2)
         self.parzen_radius_entry = QLineEdit()
-        section3_layout.addWidget(self.parzen_radius_entry, 1, 3)
-        section3_layout.addWidget(QLabel("Mahalanobis Distance threshold"), 2, 0)
-        self.md_threshold_entry = QLineEdit()
-        section3_layout.addWidget(self.md_threshold_entry, 2, 1)
+        self.parzen_radius_entry.setFixedWidth(100)
+        section3_layout.addWidget(self.parzen_radius_entry, 1, 3, alignment=Qt.AlignLeft)
         self.save_parameters_button = QPushButton("Save Parameters")
         self.save_parameters_button.clicked.connect(self.save_parameters)
-        section3_layout.addWidget(self.save_parameters_button, 3, 0)
+        section3_layout.addWidget(self.save_parameters_button, 2, 0)
         #
         section3.setLayout(section3_layout)
         section3_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -313,14 +312,25 @@ class MainWindow(QMainWindow):
         section4.setLayout(section4_layout)
         section4_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
+        bandavg_row = QHBoxLayout()
+        bandavg_row.addWidget(section4)
+
+        data_inspection = QGroupBox("Coherency and Polarization")
+        data_inspection_layout = QHBoxLayout(data_inspection)
+        self.coh_plot_button = QPushButton("Check Coherency Plots")
+        self.coh_plot_button.clicked.connect(self.open_coh_viewer)
+        data_inspection_layout.addWidget(self.coh_plot_button)
+        self.pd_plot_button = QPushButton("Check Polarization Direction (PD) Plots")
+        self.pd_plot_button.clicked.connect(self.open_pd_viewer)
+        data_inspection_layout.addWidget(self.pd_plot_button)
+        data_inspection_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        bandavg_row.addWidget(data_inspection, stretch=1)
+
         # Subsection 5
         section5 = QGroupBox("Data Selection")
         section5_layout = QVBoxLayout()
         # --- Coherency ---
         section5_coh_layout = QHBoxLayout()
-        self.coh_plot_button = QPushButton("Check Coherency Plots")
-        self.coh_plot_button.clicked.connect(self.open_coh_viewer)
-        section5_coh_layout.addWidget(self.coh_plot_button)
         section5_coh_layout.addWidget(QLabel("Coherency Threshold"))
         self.coherency_threshold_edit = QLineEdit()
         self.coherency_threshold_edit.setText("0.9")
@@ -338,9 +348,6 @@ class MainWindow(QMainWindow):
         section5_layout.addLayout(section5_coh_layout)
         # --- Polarization direction ---
         section5_pd_layout = QHBoxLayout()
-        self.pd_plot_button = QPushButton("Check Polarization Direction (PD) Plots")
-        self.pd_plot_button.clicked.connect(self.open_pd_viewer)
-        section5_pd_layout.addWidget(self.pd_plot_button)
         section5_pd_layout.addWidget(QLabel("PD Min:"))
         self.pd_min_edit = QLineEdit()
         self.pd_min_edit.setText("-10")
@@ -361,6 +368,19 @@ class MainWindow(QMainWindow):
         self.clear_pd_thresh_button.clicked.connect(self.clear_pd_thresh)
         section5_pd_layout.addWidget(self.clear_pd_thresh_button)
         section5_layout.addLayout(section5_pd_layout)
+        # --- Mahalanobis distance ---
+        section5_md_layout = QHBoxLayout()
+        section5_md_layout.addWidget(QLabel("Mahalanobis Distance Threshold:"))
+        self.md_threshold_entries: dict[str, QLineEdit] = {}
+        for channel, label in (("ex", "Zxx-Zxy"), ("ey", "Zyx-Zyy"), ("hz", "Tx-Ty")):
+            entry = QLineEdit(DEFAULT_MAHALANOBIS_THRESHOLD)
+            entry.setAccessibleName(label)
+            entry.setFixedWidth(100)
+            section5_md_layout.addWidget(QLabel(label))
+            section5_md_layout.addWidget(entry)
+            self.md_threshold_entries[channel] = entry
+        section5_md_layout.addStretch()
+        section5_layout.addLayout(section5_md_layout)
         # --------
         section5.setLayout(section5_layout)
         section5_layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -419,7 +439,7 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(section1)
         main_layout.addWidget(section2)
         main_layout.addWidget(section3)
-        main_layout.addWidget(section4)
+        main_layout.addLayout(bandavg_row)
         main_layout.addWidget(section5)
         main_layout.addLayout(club_six_seven_eight)
         main_layout.setAlignment(Qt.AlignTop)
@@ -478,7 +498,8 @@ class MainWindow(QMainWindow):
         self.new_fs.hide()
         self.fft_length_dropdown.clear()
         self.parzen_radius_entry.clear()
-        self.md_threshold_entry.clear()
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
         #
         # Prompt user to select project directory
         self.project_dir = QFileDialog.getExistingDirectory(
@@ -571,7 +592,8 @@ class MainWindow(QMainWindow):
         self.new_fs.hide()
         self.fft_length_dropdown.clear()
         self.parzen_radius_entry.clear()
-        self.md_threshold_entry.clear()
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
 
         try:
             self.localsite_dropdown.currentIndexChanged.disconnect(self.site_dropdown_changed)
@@ -630,7 +652,8 @@ class MainWindow(QMainWindow):
         self.new_fs.hide()
         self.fft_length_dropdown.clear()
         self.parzen_radius_entry.clear()
-        self.md_threshold_entry.clear()
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
         #
         self.remotesite_manual = None
         self.localsite = self.localsite_dropdown.currentText()
@@ -947,7 +970,8 @@ class MainWindow(QMainWindow):
         self.parzen_radius_entry.setText(str(parzen_radius))
         self.verify_layout_button.show()
         # Updating MD thresholds
-        self.md_threshold_entry.setText(str(1.5))
+        for entry in self.md_threshold_entries.values():
+            entry.setText(DEFAULT_MAHALANOBIS_THRESHOLD)
 
     def open_layout_settings(self) -> None:
         """
@@ -1051,7 +1075,6 @@ class MainWindow(QMainWindow):
                 self.procinfo['processing_mode'] = self.project_setup['processing_mode']
                 self.procinfo['fft_length'] = int(self.fft_length_dropdown.currentText())
                 self.procinfo['parzen_radius'] = float(self.parzen_radius_entry.text())
-                self.procinfo['md_thresh'] = float(self.md_threshold_entry.text())
                 self.procinfo['notch_frequency'] = float(self.project_setup['notch_frequency'])
                 self.procinfo['preferred_cal_file'] = self.project_setup['preferred_cal_file']
                 self.procinfo['target_frequency_table_type'] = self.project_setup[
@@ -1400,6 +1423,21 @@ class MainWindow(QMainWindow):
 
         """
         if self.bandavg_dataset:
+            thresholds = {}
+            for channel, entry in self.md_threshold_entries.items():
+                try:
+                    thresholds[f'md_thresh_{channel}'] = float(entry.text())
+                except ValueError:
+                    QMessageBox.warning(
+                        self,
+                        "Invalid threshold",
+                        f"Enter a numeric Mahalanobis Distance threshold for "
+                        f"{entry.accessibleName()}.",
+                    )
+                    entry.setFocus()
+                    return
+            self.procinfo.update(thresholds)
+
             progress_dialog = QProgressDialog("Performing Robust Estimation...", None, 0, 1, self)
             progress_dialog.setWindowModality(Qt.WindowModal)
             progress_dialog.setWindowTitle("Please wait")
@@ -1409,7 +1447,10 @@ class MainWindow(QMainWindow):
             qapp_instance.processEvents()
 
             # Perform the robust estimation
-            estimation_instance = RobustEstimation(self.procinfo, self.bandavg_dataset)
+            estimation_instance = RobustEstimation(
+                procinfo=self.procinfo,
+                dataset=self.bandavg_dataset,
+            )
             self.estimates = estimation_instance.estimates
 
             progress_dialog.setValue(1)
