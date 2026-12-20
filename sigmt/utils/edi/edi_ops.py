@@ -9,6 +9,7 @@ import xarray as xr
 from PyQt5.QtWidgets import QFileDialog
 
 from sigmt.__version__ import __version__
+from sigmt.constants import ProcessingMode
 
 
 def save_edi(
@@ -74,7 +75,7 @@ def save_edi(
     # Data
     freq = estimates.frequency.values
     # For MT Only and MT + Tipper cases
-    if project_setup['processing_mode'] == 'MT + Tipper' or project_setup['processing_mode'] == 'MT Only':
+    if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER or project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
         zxx_r = np.real(estimates['zxx'].values)
         zxx_i = np.imag(estimates['zxx'].values)
         zxy_r = np.real(estimates['zxy'].values)
@@ -93,7 +94,7 @@ def save_edi(
         coh_ey = estimates['coh_ey'].values
 
     # For Tipper only and MT + Tipper cases
-    if project_setup['processing_mode'] == 'MT + Tipper' or project_setup['processing_mode'] == 'Tipper only':
+    if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER or project_setup['processing_mode'] == ProcessingMode.TIPPER_ONLY:
         tx_r = np.real(estimates['tzx'].values)
         tx_i = np.imag(estimates['tzx'].values)
         ty_r = np.real(estimates['tzy'].values)
@@ -144,7 +145,7 @@ def save_edi(
             file_handle.write("\n  REFLONG=" + str(round(lon_d)) + ":" + str(round(lon_m)) + ":" + str(round(lon_s, 2)))
             file_handle.write("\n  REFELEV=" + str(procinfo['elev']))
 
-            if project_setup['processing_mode'] == 'MT + Tipper':
+            if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER:
                 file_handle.write(
                     "\n"
                     "\n>EMEAS ID=" + "101.001" + " CHTYPE=EX X=0.000000e+00 Y=0.000000e+00 Z=0.000000e+00 X2=0.000000e+00 "
@@ -189,7 +190,7 @@ def save_edi(
                     file_handle.write(
                         "\n>HMEAS ID=" + "107.001" + " CHTYPE=HY X=0.000000e+00 Y=0.000000e+00 Z=0.000000e+00 X2=0.000000e+00 "
                                                      "Y2=0.000000e+00 Z2=0.000000e+00")
-            elif project_setup['processing_mode'] == 'Tipper only':
+            elif project_setup['processing_mode'] == ProcessingMode.TIPPER_ONLY:
                 file_handle.write(
                     "\n>HMEAS ID=" + "103.001" + " CHTYPE=HX X=0.000000e+00 Y=0.000000e+00 Z=0.000000e+00 X2=0.000000e+00 "
                                                  "Y2=0.000000e+00 Z2=0.000000e+00")
@@ -208,7 +209,7 @@ def save_edi(
             file_handle.write("\n\n>=MTSECT\n")
             file_handle.write("  SECTID=" + "\"" + procinfo['localsite'] + "\"")
             file_handle.write("\n  NFREQ=" + str(len(estimates.frequency)))
-            if project_setup['processing_mode'] == 'MT + Tipper':
+            if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER:
                 file_handle.write("\n  EX=" + "101.001")
                 file_handle.write("\n  EY=" + "102.001")
                 file_handle.write("\n  HX=" + "103.001")
@@ -217,7 +218,7 @@ def save_edi(
                 if procinfo['remotesite'] is not None:
                     file_handle.write("\n  RX=" + "106.001")
                     file_handle.write("\n  RY=" + "107.001")
-            elif project_setup['processing_mode'] == 'MT Only':
+            elif project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
                 file_handle.write("\n  EX=" + "101.001")
                 file_handle.write("\n  EY=" + "102.001")
                 file_handle.write("\n  HX=" + "103.001")
@@ -225,7 +226,7 @@ def save_edi(
                 if procinfo['remotesite'] is not None:
                     file_handle.write("\n  RX=" + "106.001")
                     file_handle.write("\n  RY=" + "107.001")
-            elif project_setup['processing_mode'] == 'Tipper only':
+            elif project_setup['processing_mode'] == ProcessingMode.TIPPER_ONLY:
                 file_handle.write("\n  HX=" + "103.001")
                 file_handle.write("\n  HY=" + "104.001")
                 file_handle.write("\n  HZ=" + "105.001")
@@ -247,7 +248,7 @@ def save_edi(
                 if (k % 6 == 0) and (k != 0):
                     file_handle.write("\n")
 
-            if project_setup['processing_mode'] == 'MT + Tipper' or project_setup['processing_mode'] == 'MT Only':
+            if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER or project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
                 # ===== ZXXR section =====
                 file_handle.write("\n \n")
                 file_handle.write(">ZXXR  //" + str(np.size(freq)))
@@ -416,7 +417,7 @@ def save_edi(
                     if (k % 6 == 0) and (k != 0):
                         file_handle.write("\n")
 
-            if project_setup['processing_mode'] == 'MT + Tipper' or project_setup['processing_mode'] == 'Tipper Only':
+            if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER or project_setup['processing_mode'] == ProcessingMode.TIPPER_ONLY:
                 # ===== TXR.EXP section =====
                 file_handle.write("\n \n")
                 file_handle.write(">TXR.EXP  //" + str(np.size(freq)))
@@ -501,7 +502,7 @@ def save_edi(
                     if (k % 6 == 0) and (k != 0):
                         file_handle.write("\n")
 
-            if project_setup['processing_mode'] == 'MT + Tipper' or project_setup['processing_mode'] == 'MT Only':
+            if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER or project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
                 if procinfo['remotesite'] is not None:
                     # ===== cohEx section =====
                     file_handle.write("\n \n")
