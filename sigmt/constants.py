@@ -35,6 +35,10 @@ class Instrument(str, Enum):
     METRONIX = 'Metronix'
     PHOENIX = 'Phoenix'
 
+    def __str__(self) -> str:
+        # Print as the stored spelling (e.g. in f-strings and error messages).
+        return self.value
+
     @classmethod
     def _missing_(cls, value):
         if isinstance(value, str):

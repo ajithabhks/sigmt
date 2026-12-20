@@ -44,3 +44,7 @@ class TestInstrument(unittest.TestCase):
     def test_value_is_plain_string_for_yaml(self):
         dumped = yaml.safe_dump({'interface': Instrument.PHOENIX.value})
         self.assertEqual(dumped, "interface: Phoenix\n")
+
+    def test_str_and_fstring_use_the_value(self):
+        self.assertEqual(str(Instrument.PHOENIX), 'Phoenix')
+        self.assertEqual(f'{Instrument.METRONIX}', 'Metronix')
