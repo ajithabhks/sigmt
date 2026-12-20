@@ -147,7 +147,7 @@ class MainWindow(QMainWindow):
         #
         self.processing_route = None
         #
-        self.interface = Instrument.METRONIX.value
+        self.interface = Instrument.METRONIX.title()
         self.init_ui()
 
     def init_ui(self) -> None:

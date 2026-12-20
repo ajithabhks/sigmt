@@ -80,8 +80,8 @@ class Welcome(QDialog):
         select_label = QLabel("Select Instrument:", self)
         layout.addWidget(select_label, alignment=Qt.AlignHCenter)
 
-        self.metronix_button = QPushButton(Instrument.METRONIX.value, self)
-        self.phoenix_button = QPushButton(f' {Instrument.PHOENIX} MTU-5C ', self)
+        self.metronix_button = QPushButton(Instrument.METRONIX.title(), self)
+        self.phoenix_button = QPushButton(f' {Instrument.PHOENIX.title()} MTU-5C ', self)
 
         # Prevent default focus / highlight
         for btn in (self.metronix_button, self.phoenix_button):

@@ -136,7 +136,7 @@ class MainWindow(QMainWindow):
 
         self.remotesite = None
         #
-        self.interface = Instrument.PHOENIX.value
+        self.interface = Instrument.PHOENIX.title()
         self.init_ui()
 
     def init_ui(self) -> None:

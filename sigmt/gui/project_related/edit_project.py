@@ -22,10 +22,10 @@ class EditProjectSetupDialog(QDialog):
         self.acquired_by_company = QLineEdit(self.project_setup['acquired_by'])
         #
         self.processing_mode = QComboBox()
-        self.processing_mode.addItem(ProcessingMode.MT_TIPPER.value)
-        self.processing_mode.addItem(ProcessingMode.MT_ONLY.value)
+        self.processing_mode.addItem(ProcessingMode.MT_TIPPER)
+        self.processing_mode.addItem(ProcessingMode.MT_ONLY)
         # TODO: Add this in future
-        # self.processing_mode.addItem(ProcessingMode.TIPPER_ONLY.value)
+        # self.processing_mode.addItem(ProcessingMode.TIPPER_ONLY)
         self.processing_mode.setCurrentText(self.project_setup['processing_mode'])
 
         self.frequencies_per_decade = QLineEdit(self.project_setup['frequencies_per_decade'])

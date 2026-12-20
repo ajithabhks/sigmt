@@ -4,7 +4,7 @@ Shared named constants for SigMT.
 Keep values here instead of repeating inline literals across the code base.
 """
 
-from enum import Enum
+from enum import StrEnum
 
 # --- Unit conversions -------------------------------------------------------
 METRES_PER_KILOMETRE = 1000
@@ -23,37 +23,41 @@ CENTIMETRES_PER_METRE = 100
 DEFAULT_OVERLAP_PERCENT = 50
 
 
-class Instrument(str, Enum):
+class CaseInsensitiveStrEnum(StrEnum):
     """
-    Supported acquisition instruments.
+    String enum whose lookup ignores case.
 
-    The value is the spelling stored in ``setup.yaml`` (``interface``). Lookup
-    ignores case, so ``Instrument('metronix')`` works too and callers do not
-    need to keep a second lowercase spelling around.
+    ``Cls('metronix')`` and ``Cls('Metronix')`` both return the same member.
+    Members are ``str``, so ``.lower()``, ``.upper()`` and ``.title()`` return
+    the spelling a caller needs, and ``str(member)`` is the stored spelling.
     """
-
-    METRONIX = 'Metronix'
-    PHOENIX = 'Phoenix'
-
-    def __str__(self) -> str:
-        # Print as the stored spelling (e.g. in f-strings and error messages).
-        return self.value
 
     @classmethod
     def _missing_(cls, value):
         if isinstance(value, str):
             for member in cls:
-                if member.value.lower() == value.lower():
+                if member.lower() == value.lower():
                     return member
         return None
 
 
-class ProcessingMode(str, Enum):
+class Instrument(CaseInsensitiveStrEnum):
+    """
+    Supported acquisition instruments.
+
+    The member is spelled the way ``setup.yaml`` stores ``interface``
+    (``'Metronix'``). Use ``.lower()`` where a lowercase name is required.
+    """
+
+    METRONIX = 'Metronix'
+    PHOENIX = 'Phoenix'
+
+
+class ProcessingMode(StrEnum):
     """
     Which MT responses a project processes.
 
-    Members are ``str`` subclasses whose values match what older ``setup.yaml``
-    files already store, so they compare equal to the plain strings.
+    Members are ``str`` and equal the strings already stored in ``setup.yaml``.
     """
 
     MT_TIPPER = 'MT + Tipper'

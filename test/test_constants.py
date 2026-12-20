@@ -18,16 +18,15 @@ class TestProcessingMode(unittest.TestCase):
     def test_legacy_yaml_round_trip(self):
         setup = yaml.safe_load("processing_mode: MT + Tipper\n")
         self.assertEqual(setup['processing_mode'], ProcessingMode.MT_TIPPER)
-        dumped = yaml.safe_dump({'processing_mode': ProcessingMode.MT_ONLY.value})
-        self.assertEqual(dumped, "processing_mode: MT Only\n")
+        self.assertIs(ProcessingMode(setup['processing_mode']), ProcessingMode.MT_TIPPER)
 
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_str_is_the_stored_text(self):
+        self.assertEqual(str(ProcessingMode.MT_ONLY), 'MT Only')
+        self.assertEqual(f'{ProcessingMode.MT_ONLY}', 'MT Only')
 
 
 class TestInstrument(unittest.TestCase):
-    def test_value_matches_stored_interface(self):
+    def test_matches_stored_interface(self):
         # setup.yaml stores the capitalised spelling under "interface".
         self.assertEqual(Instrument.METRONIX, 'Metronix')
         self.assertEqual(Instrument.PHOENIX, 'Phoenix')
@@ -41,10 +40,21 @@ class TestInstrument(unittest.TestCase):
         with self.assertRaises(ValueError):
             Instrument('adu')
 
-    def test_value_is_plain_string_for_yaml(self):
-        dumped = yaml.safe_dump({'interface': Instrument.PHOENIX.value})
-        self.assertEqual(dumped, "interface: Phoenix\n")
+    def test_spelling_helpers(self):
+        self.assertEqual(Instrument.METRONIX.lower(), 'metronix')
+        self.assertEqual(Instrument.METRONIX.upper(), 'METRONIX')
+        self.assertEqual(Instrument.METRONIX.title(), 'Metronix')
 
-    def test_str_and_fstring_use_the_value(self):
+    def test_str_and_fstring_use_stored_spelling(self):
         self.assertEqual(str(Instrument.PHOENIX), 'Phoenix')
         self.assertEqual(f'{Instrument.METRONIX}', 'Metronix')
+
+    def test_title_gives_plain_str_for_yaml(self):
+        # A bare member would be dumped as a Python object tag.
+        self.assertIs(type(Instrument.PHOENIX.title()), str)
+        self.assertEqual(yaml.safe_dump({'interface': Instrument.PHOENIX.title()}),
+                         "interface: Phoenix\n")
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -287,7 +287,7 @@ class BandAveraging:
             if self.instrument == Instrument.METRONIX:
                 if Instrument(self.calibration_data_magnetic['instrument']) != Instrument.METRONIX:
                     raise ValueError(
-                        f"Calibration data instrument mismatch: expected '{Instrument.METRONIX.value}', "
+                        f"Calibration data instrument mismatch: expected '{Instrument.METRONIX.lower()}', "
                         f"got {self.calibration_data_magnetic['instrument']}"
                     )
                 sensor_type = self.calibration_data_magnetic[channel]['sensor_type']
