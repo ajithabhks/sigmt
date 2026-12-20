@@ -23,6 +23,27 @@ CENTIMETRES_PER_METRE = 100
 DEFAULT_OVERLAP_PERCENT = 50
 
 
+class Instrument(str, Enum):
+    """
+    Supported acquisition instruments.
+
+    The value is the spelling stored in ``setup.yaml`` (``interface``). Lookup
+    ignores case, so ``Instrument('metronix')`` works too and callers do not
+    need to keep a second lowercase spelling around.
+    """
+
+    METRONIX = 'Metronix'
+    PHOENIX = 'Phoenix'
+
+    @classmethod
+    def _missing_(cls, value):
+        if isinstance(value, str):
+            for member in cls:
+                if member.value.lower() == value.lower():
+                    return member
+        return None
+
+
 class ProcessingMode(str, Enum):
     """
     Which MT responses a project processes.

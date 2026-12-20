@@ -43,6 +43,7 @@ from sigmt.constants import (
     ARCSEC_PER_ARCMIN,
     CENTIMETRES_PER_METRE,
     DEFAULT_OVERLAP_PERCENT,
+    Instrument,
     MILLIARCSEC_PER_ARCSEC,
     ProcessingMode,
 )
@@ -146,7 +147,7 @@ class MainWindow(QMainWindow):
         #
         self.processing_route = None
         #
-        self.interface = 'Metronix'
+        self.interface = Instrument.METRONIX.value
         self.init_ui()
 
     def init_ui(self) -> None:
@@ -1145,7 +1146,7 @@ class MainWindow(QMainWindow):
                     calibration_data_electric['ey']['y2'] = self.header[ts]['ey']['y2'][0]
 
                 # TODO: Replace this with a better strategy later
-                calibration_data_magnetic = {'instrument': 'metronix'}
+                calibration_data_magnetic = {'instrument': Instrument.METRONIX}
                 possible_magnetic_channels = ['hx', 'hy', 'hz', 'rx', 'ry']
                 available_magnetic_channels = [element for element in possible_magnetic_channels if
                                                element in list(self.header[ts].keys())]
@@ -1254,7 +1255,7 @@ class MainWindow(QMainWindow):
                     fft_length=self.procinfo['fft_length'],
                     parzen_window_radius=self.procinfo['parzen_radius'],
                     target_frequency_table_type=self.procinfo['target_frequency_table_type'],
-                    instrument='metronix',
+                    instrument=Instrument.METRONIX,
                     frequencies_per_decade=self.procinfo['frequencies_per_decade'],
                     apply_notch_filter=notch_filter_apply,
                     notch_frequency=self.procinfo['notch_frequency'],

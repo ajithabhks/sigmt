@@ -2,7 +2,7 @@
 Design of the GUI for the editing of project settings.
 """
 from PyQt5.QtWidgets import QLabel, QDialog, QLineEdit, QVBoxLayout, QDialogButtonBox, QComboBox
-from sigmt.constants import ProcessingMode
+from sigmt.constants import Instrument, ProcessingMode
 
 
 class EditProjectSetupDialog(QDialog):
@@ -32,7 +32,7 @@ class EditProjectSetupDialog(QDialog):
 
         self.frequency_table_type = QComboBox()
         self.frequency_table_type.addItem('Default')
-        if self.interface == 'Metronix':
+        if self.interface == Instrument.METRONIX:
             self.frequency_table_type.addItem('Metronix')
         # Set combo box selection based on dict key (with fallback to 'Default')
         target_type = self.project_setup.get('target_frequency_table_type', 'Default')
@@ -42,10 +42,10 @@ class EditProjectSetupDialog(QDialog):
 
         self.notch_frequency = QLineEdit(self.project_setup['notch_frequency'])
         self.preferred_cal_file = QComboBox()
-        if self.interface == 'Metronix':
+        if self.interface == Instrument.METRONIX:
             self.preferred_cal_file.addItem('xml')
             self.preferred_cal_file.addItem('metronix_txt')
-        elif self.interface == 'Phoenix':
+        elif self.interface == Instrument.PHOENIX:
             self.preferred_cal_file.addItem('phoenix_json')
         self.preferred_cal_file.setCurrentText(self.project_setup['preferred_cal_file'])
 

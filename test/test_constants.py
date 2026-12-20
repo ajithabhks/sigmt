@@ -2,7 +2,7 @@ import unittest
 
 import yaml
 
-from sigmt.constants import ProcessingMode
+from sigmt.constants import Instrument, ProcessingMode
 
 
 class TestProcessingMode(unittest.TestCase):
@@ -24,3 +24,23 @@ class TestProcessingMode(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestInstrument(unittest.TestCase):
+    def test_value_matches_stored_interface(self):
+        # setup.yaml stores the capitalised spelling under "interface".
+        self.assertEqual(Instrument.METRONIX, 'Metronix')
+        self.assertEqual(Instrument.PHOENIX, 'Phoenix')
+
+    def test_lookup_ignores_case(self):
+        self.assertIs(Instrument('metronix'), Instrument.METRONIX)
+        self.assertIs(Instrument('PHOENIX'), Instrument.PHOENIX)
+        self.assertIs(Instrument('Metronix'), Instrument.METRONIX)
+
+    def test_unknown_instrument_raises(self):
+        with self.assertRaises(ValueError):
+            Instrument('adu')
+
+    def test_value_is_plain_string_for_yaml(self):
+        dumped = yaml.safe_dump({'interface': Instrument.PHOENIX.value})
+        self.assertEqual(dumped, "interface: Phoenix\n")

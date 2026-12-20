@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (
 )
 
 from sigmt.__version__ import __version__
+from sigmt.constants import Instrument
 from sigmt.gui.metronix import metronix
 from sigmt.gui.common.icons import get_app_icon
 from sigmt.gui.phoenix import phoenix
@@ -79,7 +80,7 @@ class Welcome(QDialog):
         select_label = QLabel("Select Instrument:", self)
         layout.addWidget(select_label, alignment=Qt.AlignHCenter)
 
-        self.metronix_button = QPushButton('Metronix', self)
+        self.metronix_button = QPushButton(Instrument.METRONIX.value, self)
         self.phoenix_button = QPushButton(' Phoenix MTU-5C ', self)
 
         # Prevent default focus / highlight
