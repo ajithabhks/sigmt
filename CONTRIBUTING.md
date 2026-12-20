@@ -6,9 +6,7 @@ Contributions from researchers, geophysicists, software developers,
 and the wider open-source community are welcome.
 
 Before submitting a pull request, please open an issue to discuss
-and agree on the proposed changes with the maintainer. This helps
-ensure that contributions align with the goals and scientific
-requirements of SigMT.
+and agree on the proposed changes with the maintainer.
 
 If possible, please also contact the maintainer using the email
 address provided in the README to introduce yourself and discuss
