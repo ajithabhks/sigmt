@@ -159,7 +159,7 @@ class MainWindow(QMainWindow):
 
         """
         self.setWindowTitle('[No Project Opened] SigMT | A Tool for '
-                            'Magnetotelluric Data Processing (Metronix)')
+                            f'Magnetotelluric Data Processing ({self.interface})')
         self.setWindowIcon(get_app_icon())
         self.setGeometry(100, 100, 700, 500)
 
@@ -472,7 +472,7 @@ class MainWindow(QMainWindow):
                 self.setWindowTitle(self.project_setup[
                                         'project_name'] +
                                     ' - SigMT | '
-                                    'A Tool for Magnetotelluric Data Processing (Metronix)')
+                                    f'A Tool for Magnetotelluric Data Processing ({self.interface})')
 
     def open_project(self) -> None:
         """
@@ -502,9 +502,9 @@ class MainWindow(QMainWindow):
                 self.setWindowTitle(self.project_setup[
                                         'project_name'] +
                                     ' - SigMT | '
-                                    'A Tool for Magnetotelluric Data Processing (Metronix)')
+                                    f'A Tool for Magnetotelluric Data Processing ({self.interface})')
             else:
-                QMessageBox.warning(self, "Warning", "Not a Metronix Project")
+                QMessageBox.warning(self, "Warning", f"Not a {self.interface} Project")
         except:
             QMessageBox.warning(self, "Warning", "Not a valid SigMT Project")
 
@@ -545,7 +545,7 @@ class MainWindow(QMainWindow):
                 self.setWindowTitle(self.project_setup[
                                         'project_name'] +
                                     ' - SigMT | '
-                                    'A Tool for Magnetotelluric Data Processing (Metronix)')
+                                    f'A Tool for Magnetotelluric Data Processing ({self.interface})')
             except Exception as e:
                 QMessageBox.critical(self, "Error", f"An error occurred while editing setup: {e}")
         else:
