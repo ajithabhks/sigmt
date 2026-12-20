@@ -44,10 +44,15 @@ class MetronixCalibration:
         """
         Streamline it based on the sensor type.
         """
-        if self.sensor_type == 'MFS06' or 'MFS06e':
+        if self.sensor_type in ('MFS06', 'MFS06e'):
             self.mfs06e()
         elif self.sensor_type == 'MFS07e':
             self.mfs07e()
+        else:
+            raise ValueError(
+                f"Unsupported Metronix sensor type: {self.sensor_type!r}. "
+                "Expected one of 'MFS06', 'MFS06e', or 'MFS07e'."
+            )
 
     def mfs06e(self):
         """
