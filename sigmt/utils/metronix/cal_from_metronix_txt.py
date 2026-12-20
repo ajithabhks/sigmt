@@ -1,5 +1,7 @@
 import numpy as np
 
+from sigmt.constants import ChopperStatus
+
 
 def read_calibration_metronix_txt(filepath):
     """
@@ -17,8 +19,7 @@ def read_calibration_metronix_txt(filepath):
     with open(filepath, "r") as f:
         lines = f.readlines()
 
-    chopper_on = []
-    chopper_off = []
+    rows = {ChopperStatus.ON: [], ChopperStatus.OFF: []}
 
     current_section = None
 
@@ -27,10 +28,10 @@ def read_calibration_metronix_txt(filepath):
 
         # Detect section headers
         if line.startswith("Chopper On"):
-            current_section = "on"
+            current_section = ChopperStatus.ON
             continue
         elif line.startswith("Chopper Off"):
-            current_section = "off"
+            current_section = ChopperStatus.OFF
             continue
 
         # Skip empty or non-data lines
@@ -42,18 +43,14 @@ def read_calibration_metronix_txt(filepath):
             parts = line.split()
             if len(parts) == 3:
                 freq, mag, phase = map(float, parts)
-                if current_section == "on":
-                    chopper_on.append([freq, mag, phase])
-                elif current_section == "off":
-                    chopper_off.append([freq, mag, phase])
+                if current_section in rows:
+                    rows[current_section].append([freq, mag, phase])
         except ValueError:
             continue
 
     # Convert to numpy arrays
-    chopper_on = np.array(chopper_on)
-    chopper_off = np.array(chopper_off)
 
-    calibration_data['chopper_on'] = chopper_on
-    calibration_data['chopper_off'] = chopper_off
+    for status, status_rows in rows.items():
+        calibration_data[status] = np.array(status_rows)
 
     return calibration_data

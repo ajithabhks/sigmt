@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
+from sigmt.constants import ChopperStatus
+
 
 def extract_channel_info(xmlfile: str) -> list:
     """
@@ -85,7 +87,7 @@ def read_cal_data(xmlfile: str, channel_id: str) -> dict:
     freq = np.asarray(freq).reshape(-1, 1)
     mag = np.asarray(mag).reshape(-1, 1)
     phase = np.asarray(phase).reshape(-1, 1)
-    caldata['chopper_on'] = np.concatenate((freq, mag, phase), axis=1)
+    caldata[ChopperStatus.ON] = np.concatenate((freq, mag, phase), axis=1)
 
     freq = []
     for x in calsensors.findall(f".//channel[@id='{channel_id}']//caldata[@chopper='off']/c1"):
@@ -102,6 +104,6 @@ def read_cal_data(xmlfile: str, channel_id: str) -> dict:
     freq = np.asarray(freq).reshape(-1, 1)
     mag = np.asarray(mag).reshape(-1, 1)
     phase = np.asarray(phase).reshape(-1, 1)
-    caldata['chopper_off'] = np.concatenate((freq, mag, phase), axis=1)
+    caldata[ChopperStatus.OFF] = np.concatenate((freq, mag, phase), axis=1)
 
     return caldata

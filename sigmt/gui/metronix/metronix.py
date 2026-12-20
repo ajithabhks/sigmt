@@ -42,6 +42,8 @@ from sigmt.constants import (
     ARCMIN_PER_DEGREE,
     ARCSEC_PER_ARCMIN,
     CENTIMETRES_PER_METRE,
+    CalibrationSource,
+    ChopperStatus,
     DEFAULT_OVERLAP_PERCENT,
     Instrument,
     MILLIARCSEC_PER_ARCSEC,
@@ -1159,12 +1161,8 @@ class MainWindow(QMainWindow):
                     calibration_data_magnetic[magnetic_channel]['chopper_status'] = \
                         self.header[ts][magnetic_channel]['bychopper'][0]
 
-                    if calibration_data_magnetic[magnetic_channel]['chopper_status'] == 0:
-                        chopper_status = 'chopper_off'
-                    elif calibration_data_magnetic[magnetic_channel]['chopper_status'] == 1:
-                        chopper_status = 'chopper_on'
-                    else:
-                        chopper_status = None
+                    chopper_status = ChopperStatus.from_flag(
+                        calibration_data_magnetic[magnetic_channel]['chopper_status'])
 
                     print('\n')
                     print('====================================================')
@@ -1206,7 +1204,7 @@ class MainWindow(QMainWindow):
                         cal_data_txt = None
                         print(f'Metronix txt calibration file not found at {cal_txt_path}')
 
-                    if self.project_setup['preferred_cal_file'] == 'xml':
+                    if self.project_setup['preferred_cal_file'] == CalibrationSource.XML:
                         print('Preferred calibration file selected: xml')
                         if (cal_data_xml is not None) and (cal_data_xml[chopper_status].size != 0):
                             print('Using calibration data from XML file.')
@@ -1223,7 +1221,7 @@ class MainWindow(QMainWindow):
                                 print('Calibration data found from Metronix txt. Using it.')
                                 calibration_data_magnetic[magnetic_channel][
                                     'calibration_data'] = cal_data_txt
-                    elif self.project_setup['preferred_cal_file'] == 'metronix_txt':
+                    elif self.project_setup['preferred_cal_file'] == CalibrationSource.METRONIX_TXT:
                         print('Preferred calibration file selected: metronix_txt')
                         if (cal_data_txt is not None) and (cal_data_txt[chopper_status].size != 0):
                             print('Using calibration data from metronix_txt file.')
