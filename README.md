@@ -51,6 +51,6 @@ If you have any questions, feedback, or suggestions regarding SigMT, feel free t
 ## Contact details
 * K. S. Ajithabh
 
-  `Email:` ajithabhks@gmail.com
+  `Email:` sigmt.contact@gmail.com
 
 
