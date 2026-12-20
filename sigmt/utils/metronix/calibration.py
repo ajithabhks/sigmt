@@ -4,6 +4,8 @@ Class for the metronix coil calibration
 import numpy as np
 import scipy
 
+from sigmt.constants import MILLIVOLTS_PER_VOLT
+
 
 class MetronixCalibration:
     """
@@ -55,7 +57,7 @@ class MetronixCalibration:
         """
         magnitude = self.calibration_data[:, 0] * self.calibration_data[:, 1]
         phase = np.radians(self.calibration_data[:, 2])
-        calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * 1000
+        calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * MILLIVOLTS_PER_VOLT
         # If Chopper is Off
         if self.chopper_status == 'chopper_off':
             interp_func = scipy.interpolate.interp1d(
@@ -80,7 +82,7 @@ class MetronixCalibration:
             thmag = np.zeros(np.shape(minfindx), )
             thmag[:, ] = 0.2 * self.fft_freqs[0:np.max(minfindx) + 1]
             thph = np.arctan2(4.0, self.fft_freqs[0:np.max(minfindx) + 1])
-            th_band = (thmag * np.cos(thph) + (1j * thmag * np.sin(thph))) * 1000
+            th_band = (thmag * np.cos(thph) + (1j * thmag * np.sin(thph))) * MILLIVOLTS_PER_VOLT
             cal_all_band = np.concatenate((th_band, cal_all_band))
             cal_all_band[0] = 1 + 1j  # To avoid division of zero
             self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
@@ -91,7 +93,7 @@ class MetronixCalibration:
         """
         magnitude = self.calibration_data[:, 0] * self.calibration_data[:, 1]
         phase = np.radians(self.calibration_data[:, 2])
-        calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * 1000
+        calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * MILLIVOLTS_PER_VOLT
         # If Chopper is Off
         if self.chopper_status == 'chopper_off':
             interp_func = scipy.interpolate.interp1d(
@@ -116,7 +118,7 @@ class MetronixCalibration:
             thmag = np.zeros(np.shape(minfindx), )
             thmag[:, ] = 0.2 * self.fft_freqs[0:np.max(minfindx) + 1]
             thph = np.arctan2(32.0, self.fft_freqs[0:np.max(minfindx) + 1])
-            th_band = (thmag * np.cos(thph) + (1j * thmag * np.sin(thph))) * 1000
+            th_band = (thmag * np.cos(thph) + (1j * thmag * np.sin(thph))) * MILLIVOLTS_PER_VOLT
             cal_all_band = np.concatenate((th_band, cal_all_band))
             cal_all_band[0] = 1 + 1j  # To avoid division of zero
             self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]

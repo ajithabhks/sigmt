@@ -16,6 +16,7 @@ import sigmt.core.statistics as stats
 import sigmt.utils.utils as utils
 from sigmt.utils.metronix.calibration import MetronixCalibration
 from sigmt.utils.phoenix.calibration import PhoenixCalibration
+from sigmt.constants import DEFAULT_OVERLAP_PERCENT, METRES_PER_KILOMETRE
 
 
 class BandAveraging:
@@ -30,7 +31,7 @@ class BandAveraging:
             sampling_frequency: float,
             fft_length: int = 1024,
             parzen_window_radius: float = 0.25,
-            overlap: int = 50,
+            overlap: int = DEFAULT_OVERLAP_PERCENT,
             frequencies_per_decade: int = 12,
             remote_reference: bool = False,
             calibrate_electric: bool = False,
@@ -264,11 +265,11 @@ class BandAveraging:
         if 'ex' in self.channels:
             dipole_ns = (np.abs(self.calibration_data_electric['ex']['x1']) +
                          np.abs(self.calibration_data_electric['ex']['x2']))
-            self.time_series['ex'] = self.time_series['ex'] / (1 * dipole_ns / 1000)
+            self.time_series['ex'] = self.time_series['ex'] / (dipole_ns / METRES_PER_KILOMETRE)
         if 'ey' in self.channels:
             dipole_ew = (np.abs(self.calibration_data_electric['ey']['y1']) +
                          np.abs(self.calibration_data_electric['ey']['y2']))
-            self.time_series['ey'] = self.time_series['ey'] / (1 * dipole_ew / 1000)
+            self.time_series['ey'] = self.time_series['ey'] / (dipole_ew / METRES_PER_KILOMETRE)
 
     def calibrate_magnetic(self) -> None:
         """

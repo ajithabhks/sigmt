@@ -38,6 +38,13 @@ from sigmt.utils import utils
 from sigmt.utils.edi import edi_ops
 from sigmt.utils.metronix import cal_from_metronix_txt
 from sigmt.utils.metronix import metronix_utils
+from sigmt.constants import (
+    ARCMIN_PER_DEGREE,
+    ARCSEC_PER_ARCMIN,
+    CENTIMETRES_PER_METRE,
+    DEFAULT_OVERLAP_PERCENT,
+    MILLIARCSEC_PER_ARCSEC,
+)
 
 if hasattr(Qt, 'AA_EnableHighDpiScaling'):
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
@@ -1060,9 +1067,9 @@ class MainWindow(QMainWindow):
                     self.project_setup['frequencies_per_decade'])
                 first_header = next(iter(next(iter(self.header.values())).values()))
                 #
-                self.procinfo['lat'] = first_header['lat'][0] / 1000 / 60 / 60
-                self.procinfo['lon'] = first_header['lon'][0] / 1000 / 60 / 60
-                self.procinfo['elev'] = first_header['elev'][0] / 100
+                self.procinfo['lat'] = first_header['lat'][0] / MILLIARCSEC_PER_ARCSEC / ARCSEC_PER_ARCMIN / ARCMIN_PER_DEGREE
+                self.procinfo['lon'] = first_header['lon'][0] / MILLIARCSEC_PER_ARCSEC / ARCSEC_PER_ARCMIN / ARCMIN_PER_DEGREE
+                self.procinfo['elev'] = first_header['elev'][0] / CENTIMETRES_PER_METRE
                 #
                 self.procinfo['start_time'] = first_header['start'][0]
                 QMessageBox.information(self, "Done", f"Parameters are saved.")
@@ -1239,7 +1246,7 @@ class MainWindow(QMainWindow):
                 # Get the bandavg object
                 bandavg = BandAveraging(
                     time_series=metronix_utils.prepare_ts_from_h5(self.h5file, ts),
-                    sampling_frequency=self.procinfo['fs'], overlap=50,
+                    sampling_frequency=self.procinfo['fs'], overlap=DEFAULT_OVERLAP_PERCENT,
                     calibrate_electric=True, calibrate_magnetic=True,
                     calibration_data_electric=calibration_data_electric,
                     calibration_data_magnetic=calibration_data_magnetic,
