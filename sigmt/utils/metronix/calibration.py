@@ -1,13 +1,13 @@
 """
-Class for the metronix coil calibration
+Calibration of Metronix magnetic coils.
 """
 import numpy as np
-import scipy
+from scipy.interpolate import interp1d
 
 
 class MetronixCalibration:
     """
-    Class to perform Metronix specific calibration.
+    Calibrate Metronix magnetic field spectra.
     """
 
     def __init__(
@@ -17,20 +17,23 @@ class MetronixCalibration:
             sensor_type: str,
             chopper_status: str,
             calibration_data: np.ndarray,
-    ):
+    ) -> None:
         """
-        Constructor
+        Initialize and calibrate the magnetic field spectra.
 
-        :param xfft: FFT values for the time series shape: (fft_length, nof_windows)
+        :param xfft: FFT values of shape (number of frequencies, number of windows).
         :type xfft: np.ndarray
-        :param fft_freqs: Frequencies for FFT values, 1D array.
+        :param fft_freqs: One-dimensional array of FFT frequencies in Hz.
         :type fft_freqs: np.ndarray
-        :param sensor_type: Type of sensor, Eg: MFS06e
+        :param sensor_type: Sensor type, either MFS06, MFS06e or MFS07e.
         :type sensor_type: str
-        :param chopper_status: Chopper status. Either 'chopper_on' or 'chopper_off'
+        :param chopper_status: Either 'chopper_on' or 'chopper_off'.
         :type chopper_status: str
-        :param calibration_data: Calibration data as array. shape: (length(43), 3).
+        :param calibration_data: Calibration table with frequency, magnitude and phase columns.
         :type calibration_data: np.ndarray
+        :return: None
+        :rtype: NoneType
+
         """
         self.calibrated_data = None
         self.xfft = xfft
@@ -40,9 +43,15 @@ class MetronixCalibration:
         self.calibration_data = calibration_data
         self.perform_calibration()
 
-    def perform_calibration(self):
+    def perform_calibration(
+            self,
+    ) -> None:
         """
-        Streamline it based on the sensor type.
+        Select the calibration parameters for the specified sensor type.
+
+        :return: None
+        :rtype: NoneType
+
         """
         if self.sensor_type in ('MFS06', 'MFS06e'):
             self.mfs06e()
@@ -54,74 +63,87 @@ class MetronixCalibration:
                 "Expected one of 'MFS06', 'MFS06e', or 'MFS07e'."
             )
 
-    def mfs06e(self):
+    def mfs06e(
+            self,
+    ) -> None:
         """
-        Streamline calibration for mfs06e
-        """
-        magnitude = self.calibration_data[:, 0] * self.calibration_data[:, 1]
-        phase = np.radians(self.calibration_data[:, 2])
-        calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * 1000
-        # If Chopper is Off
-        if self.chopper_status == 'chopper_off':
-            interp_func = scipy.interpolate.interp1d(
-                self.calibration_data[:, 0],
-                calt,
-                kind='linear',
-                fill_value='extrapolate'
-            )
-            cal_all_band = interp_func(self.fft_freqs)
-            self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
-        # If Chopper is On
-        if self.chopper_status == 'chopper_on':
-            minfindx = np.where(self.fft_freqs < 0.1)[0]
-            interp_func = scipy.interpolate.interp1d(
-                self.calibration_data[:, 0],
-                calt,
-                kind='linear',
-                fill_value='extrapolate'
-            )
-            cal_all_band = interp_func(
-                self.fft_freqs[np.max(minfindx) + 1:np.shape(self.fft_freqs)[0]])
-            thmag = np.zeros(np.shape(minfindx), )
-            thmag[:, ] = 0.2 * self.fft_freqs[0:np.max(minfindx) + 1]
-            thph = np.arctan2(4.0, self.fft_freqs[0:np.max(minfindx) + 1])
-            th_band = (thmag * np.cos(thph) + (1j * thmag * np.sin(thph))) * 1000
-            cal_all_band = np.concatenate((th_band, cal_all_band))
-            cal_all_band[0] = 1 + 1j  # To avoid division of zero
-            self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
+        Calibrate MFS06 and MFS06e sensors using their low-frequency response parameters.
 
-    def mfs07e(self):
+        :return: None
+        :rtype: NoneType
+
         """
-        Streamline calibration for mfs07e
+        self._calibrate_sensor(
+            theoretical_cutoff=0.1,
+            phase_constant=4.0,
+            theoretical_sensitivity=0.2,
+        )
+
+    def mfs07e(
+            self,
+    ) -> None:
         """
-        magnitude = self.calibration_data[:, 0] * self.calibration_data[:, 1]
-        phase = np.radians(self.calibration_data[:, 2])
-        calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * 1000
-        # If Chopper is Off
-        if self.chopper_status == 'chopper_off':
-            interp_func = scipy.interpolate.interp1d(
-                self.calibration_data[:, 0],
-                calt,
-                kind='linear',
-                fill_value='extrapolate'
-            )
-            cal_all_band = interp_func(self.fft_freqs)
-            self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
-        # If Chopper is On
+        Calibrate MFS07e sensors using their low-frequency response parameters.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        self._calibrate_sensor(
+            theoretical_cutoff=0.4,
+            phase_constant=32.0,
+            theoretical_sensitivity=0.02,
+        )
+
+    def _calibrate_sensor(
+            self,
+            theoretical_cutoff: float,
+            phase_constant: float,
+            theoretical_sensitivity: float,
+    ) -> None:
+        """
+        Apply measured and, when the chopper is on, theoretical calibration responses.
+
+        :param theoretical_cutoff: Frequency below which the theoretical response is used, in Hz.
+        :type theoretical_cutoff: float
+        :param phase_constant: Sensor-specific constant in the theoretical phase formula.
+        :type phase_constant: float
+        :param theoretical_sensitivity: Low-frequency sensor sensitivity in V/(nT*Hz).
+        :type theoretical_sensitivity: float
+        :return: None
+        :rtype: NoneType
+
+        """
+        if self.chopper_status not in ('chopper_on', 'chopper_off'):
+            raise ValueError(f"Unsupported chopper status: {self.chopper_status!r}.")
+
+        calibration_frequencies = self.calibration_data[:, 0]
+        measured_magnitude = calibration_frequencies * self.calibration_data[:, 1]
+        measured_phase = np.radians(self.calibration_data[:, 2])
+        measured_response = (
+            measured_magnitude * np.cos(measured_phase)
+            + 1j * measured_magnitude * np.sin(measured_phase)
+        ) * 1000
+
+        interpolate_response = interp1d(
+            x=calibration_frequencies,
+            y=measured_response,
+            kind='linear',
+            fill_value='extrapolate',
+        )
+        frequency_response = interpolate_response(self.fft_freqs)
+
         if self.chopper_status == 'chopper_on':
-            minfindx = np.where(self.fft_freqs < 0.4)[0]
-            interp_func = scipy.interpolate.interp1d(
-                self.calibration_data[:, 0],
-                calt,
-                kind='linear',
-                fill_value='extrapolate'
-            )
-            cal_all_band = interp_func(
-                self.fft_freqs[np.max(minfindx) + 1:np.shape(self.fft_freqs)[0]])
-            thmag = np.zeros(np.shape(minfindx), )
-            thmag[:, ] = 0.2 * self.fft_freqs[0:np.max(minfindx) + 1]
-            thph = np.arctan2(32.0, self.fft_freqs[0:np.max(minfindx) + 1])
-            th_band = (thmag * np.cos(thph) + (1j * thmag * np.sin(thph))) * 1000
-            cal_all_band = np.concatenate((th_band, cal_all_band))
-            cal_all_band[0] = 1 + 1j  # To avoid division of zero
-            self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
+            low_frequency_mask = self.fft_freqs < theoretical_cutoff
+            low_frequencies = self.fft_freqs[low_frequency_mask]
+            theoretical_magnitude = theoretical_sensitivity * low_frequencies
+            theoretical_phase = np.arctan2(phase_constant, low_frequencies)
+            frequency_response[low_frequency_mask] = (
+                theoretical_magnitude * np.cos(theoretical_phase)
+                + 1j * theoretical_magnitude * np.sin(theoretical_phase)
+            ) * 1000
+            # Preserve the existing DC response convention without modifying nonzero bins.
+            frequency_response[self.fft_freqs == 0] = 1 + 1j
+
+        # Apply the same response to every time window at each frequency.
+        self.calibrated_data = self.xfft / frequency_response[:, np.newaxis]
