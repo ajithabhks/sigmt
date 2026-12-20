@@ -2,6 +2,7 @@
 Class for the robust estimation of MT impedance and tipper
 """
 import time
+import warnings
 
 import numpy as np
 import xarray as xr
@@ -54,6 +55,15 @@ class RobustEstimation:
         self.procinfo = procinfo
         self.processing_mode = self.procinfo['processing_mode']
         self.get_output_channels()
+        if 'md_thresh' in self.procinfo and any(
+            f'md_thresh_{channel}' not in self.procinfo for channel in self.output_channels
+        ):
+            warnings.warn(
+                'The shared md_thresh setting is deprecated. Use md_thresh_ex for Zxx-Zxy, '
+                'md_thresh_ey for Zyx-Zyy, and md_thresh_hz for Tx-Ty.',
+                category=DeprecationWarning,
+                stacklevel=2,
+            )
         self.dataset = dataset
         self.target_frequencies = dataset['frequency'].values
         self.get_estimate_and_variance()
@@ -88,6 +98,10 @@ class RobustEstimation:
         estimate = {}
         estimation_time = time.time()
         for self.channel in self.output_channels:
+            threshold_key = f'md_thresh_{self.channel}'
+            if threshold_key not in self.procinfo:
+                threshold_key = 'md_thresh'
+            md_threshold = self.procinfo[threshold_key]
             z1 = []
             z2 = []
             z1_var = []
@@ -107,8 +121,7 @@ class RobustEstimation:
                 self.filtered_dataset = self.filtered_dataset.isel(time_window=selected_windows)
                 # Filtering based on mahalanobis distance
                 self.get_mahalanobis_distance()
-                mahalanobis_selection = self.filtered_dataset['maha_dist'] < self.procinfo[
-                    'md_thresh']
+                mahalanobis_selection = self.filtered_dataset['maha_dist'] < md_threshold
                 selected_windows = np.where(mahalanobis_selection.astype(bool))[0]
                 if len(selected_windows) > 10:
                     print(
