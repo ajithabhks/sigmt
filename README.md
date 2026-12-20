@@ -44,6 +44,9 @@ Ajithabh, K.S., Patro, P.K., 2023. SigMT: An open-source Python package for magn
 ## Issues
 If you have any questions, feedback, or suggestions regarding SigMT, feel free to open an issue.
 
+## Contributing
+If you would like to contribute to SigMT, please read the [contribution guidelines](CONTRIBUTING.md).
+
 ## Downloads
 * <a href="https://cloud.geo-metronix.de/s/GcigJA3Zp8zTAif" target="_blank">Metronix Test Data Link</a>
   Download Northern_Mining.zip, use Sarıçam site in the ts folder.
