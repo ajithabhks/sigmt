@@ -2,7 +2,7 @@
 Calibration of Metronix magnetic coils.
 """
 import numpy as np
-from scipy.interpolate import interp1d
+import scipy
 
 
 class MetronixCalibration:
@@ -125,7 +125,7 @@ class MetronixCalibration:
             + 1j * measured_magnitude * np.sin(measured_phase)
         ) * 1000
 
-        interpolate_response = interp1d(
+        interpolate_response = scipy.interpolate.interp1d(
             x=calibration_frequencies,
             y=measured_response,
             kind='linear',
