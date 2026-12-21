@@ -72,6 +72,19 @@ class MetronixCalibrationTests(unittest.TestCase):
                 ) / 2
 
                 if chopper_status == 'chopper_on':
+                    # Check extrapolation when the first calibration point exceeds the cutoff.
+                    if frequencies[0] > cutoff:
+                        extrapolation_freqs = np.array([cutoff, (cutoff + frequencies[0]) / 2])
+                        response_slope = (measured_response[1] - measured_response[0]) / (
+                            frequencies[1] - frequencies[0]
+                        )
+                        extrapolated_response = measured_response[0] + response_slope * (
+                            extrapolation_freqs - frequencies[0]
+                        )
+                        fft_freqs = np.concatenate((extrapolation_freqs, fft_freqs))
+                        expected_response = np.concatenate(
+                            (extrapolated_response, expected_response)
+                        )
                     theoretical_response = 1000 * sensitivity * low_frequencies * np.exp(
                         1j * np.arctan2(phase_constant, low_frequencies)
                     )
