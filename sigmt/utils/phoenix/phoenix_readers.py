@@ -7,6 +7,8 @@ from typing import List
 import numpy as np
 from PhoenixGeoPy.Reader import TimeSeries as PhoenixReader
 
+from sigmt.constants import MILLIVOLTS_PER_VOLT
+
 
 def read_decimated_continuous(
         channel_path: pathlib.Path,
@@ -42,7 +44,7 @@ def read_decimated_continuous(
             break
         all_data.append(block)
 
-    ts = np.concatenate(all_data) * 1000  # Convert to mV
+    ts = np.concatenate(all_data) * MILLIVOLTS_PER_VOLT  # Convert to mV
 
     return ts, timestamp
 

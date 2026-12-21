@@ -35,6 +35,7 @@ from sigmt.gui.project_related.edit_project import EditProjectSetupDialog
 from sigmt.utils import utils
 from sigmt.utils.edi import edi_ops
 from sigmt.utils.phoenix import phoenix_utils
+from sigmt.constants import DEFAULT_OVERLAP_PERCENT
 
 if hasattr(Qt, 'AA_EnableHighDpiScaling'):
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
@@ -1279,7 +1280,7 @@ class MainWindow(QMainWindow):
                 sampling_frequency=self.procinfo['fs'],
                 fft_length=self.procinfo['fft_length'],
                 parzen_window_radius=self.procinfo['parzen_radius'],
-                overlap=50,
+                overlap=DEFAULT_OVERLAP_PERCENT,
                 frequencies_per_decade=self.procinfo['frequencies_per_decade'],
                 remote_reference=remote_reference,
                 calibrate_electric=True,
@@ -1323,7 +1324,7 @@ class MainWindow(QMainWindow):
         optimized_time_series = phoenix_utils.optimize_time_series_dict(
             time_series_dict=self.time_series.copy(),
             fft_length=self.procinfo['fft_length'],
-            overlap=50,
+            overlap=DEFAULT_OVERLAP_PERCENT,
         )
 
         progress_dialog = QProgressDialog(
@@ -1375,7 +1376,7 @@ class MainWindow(QMainWindow):
                 sampling_frequency=self.procinfo['fs'],
                 fft_length=self.procinfo['fft_length'],
                 parzen_window_radius=self.procinfo['parzen_radius'],
-                overlap=50,
+                overlap=DEFAULT_OVERLAP_PERCENT,
                 frequencies_per_decade=self.procinfo['frequencies_per_decade'],
                 remote_reference=remote_reference,
                 calibrate_electric=True,
