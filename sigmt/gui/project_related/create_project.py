@@ -4,7 +4,7 @@ Design of the GUI for project creation
 from typing import Any, Dict
 
 from PyQt5.QtWidgets import QLabel, QDialog, QLineEdit, QVBoxLayout, QDialogButtonBox, QComboBox
-from sigmt.constants import Instrument, ProcessingMode
+from sigmt.constants import CalibrationSource, Instrument, ProcessingMode
 
 
 class ProjectSetupDialog(QDialog):
@@ -47,10 +47,10 @@ class ProjectSetupDialog(QDialog):
         self.notch_frequency = QLineEdit('50')
         self.preferred_cal_file = QComboBox()
         if self.interface == Instrument.METRONIX:
-            self.preferred_cal_file.addItem('xml')
-            self.preferred_cal_file.addItem('metronix_txt')
+            self.preferred_cal_file.addItem(CalibrationSource.XML)
+            self.preferred_cal_file.addItem(CalibrationSource.METRONIX_TXT)
         elif self.interface == Instrument.PHOENIX:
-            self.preferred_cal_file.addItem('phoenix_json')
+            self.preferred_cal_file.addItem(CalibrationSource.PHOENIX_JSON)
 
         layout.addWidget(QLabel("Project Name:"))
         layout.addWidget(self.project_name)

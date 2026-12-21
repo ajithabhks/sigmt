@@ -4,7 +4,7 @@ Class for the metronix coil calibration
 import numpy as np
 import scipy
 
-from sigmt.constants import MILLIVOLTS_PER_VOLT
+from sigmt.constants import MILLIVOLTS_PER_VOLT, ChopperStatus
 
 
 class MetronixCalibration:
@@ -17,7 +17,7 @@ class MetronixCalibration:
             xfft: np.ndarray,
             fft_freqs: np.ndarray,
             sensor_type: str,
-            chopper_status: str,
+            chopper_status: ChopperStatus | str,
             calibration_data: np.ndarray,
     ):
         """
@@ -64,7 +64,7 @@ class MetronixCalibration:
         phase = np.radians(self.calibration_data[:, 2])
         calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * MILLIVOLTS_PER_VOLT
         # If Chopper is Off
-        if self.chopper_status == 'chopper_off':
+        if self.chopper_status == ChopperStatus.OFF:
             interp_func = scipy.interpolate.interp1d(
                 self.calibration_data[:, 0],
                 calt,
@@ -74,7 +74,7 @@ class MetronixCalibration:
             cal_all_band = interp_func(self.fft_freqs)
             self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
         # If Chopper is On
-        if self.chopper_status == 'chopper_on':
+        if self.chopper_status == ChopperStatus.ON:
             minfindx = np.where(self.fft_freqs < 0.1)[0]
             interp_func = scipy.interpolate.interp1d(
                 self.calibration_data[:, 0],
@@ -100,7 +100,7 @@ class MetronixCalibration:
         phase = np.radians(self.calibration_data[:, 2])
         calt = (magnitude * np.cos(phase) + (1j * magnitude * np.sin(phase))) * MILLIVOLTS_PER_VOLT
         # If Chopper is Off
-        if self.chopper_status == 'chopper_off':
+        if self.chopper_status == ChopperStatus.OFF:
             interp_func = scipy.interpolate.interp1d(
                 self.calibration_data[:, 0],
                 calt,
@@ -110,7 +110,7 @@ class MetronixCalibration:
             cal_all_band = interp_func(self.fft_freqs)
             self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
         # If Chopper is On
-        if self.chopper_status == 'chopper_on':
+        if self.chopper_status == ChopperStatus.ON:
             minfindx = np.where(self.fft_freqs < 0.4)[0]
             interp_func = scipy.interpolate.interp1d(
                 self.calibration_data[:, 0],

@@ -15,7 +15,7 @@ import xarray as xr
 from PyQt5.QtWidgets import QMessageBox
 
 from sigmt.utils.metronix import cal_from_xml
-from sigmt.constants import ProcessingMode
+from sigmt.constants import ChopperStatus, ProcessingMode
 
 
 def loadsites(project_dir: str) -> list:
@@ -97,13 +97,7 @@ def get_sampling_frequency_from_xml(meas_paths: list) -> tuple:
             sample_freq = float(sample_freq[-1].text)
             sampfreq.append(sample_freq)
             hchopper_value = int(root.find(".//hchopper").text)
-            if hchopper_value == 1:
-                chopper_status = "chopper_on"
-            elif hchopper_value == 0:
-                chopper_status = "chopper_off"
-            else:
-                chopper_status = "unknown"
-            chopper_value.append(chopper_status)
+            chopper_value.append(ChopperStatus.from_flag(hchopper_value))
         except Exception as e:
             QMessageBox.critical(None, "Error", str(e))
     return sampfreq, chopper_value

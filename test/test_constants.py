@@ -2,7 +2,7 @@ import unittest
 
 import yaml
 
-from sigmt.constants import Instrument, ProcessingMode
+from sigmt.constants import CalibrationSource, ChopperStatus, Instrument, ProcessingMode
 
 
 class TestProcessingMode(unittest.TestCase):
@@ -54,6 +54,39 @@ class TestInstrument(unittest.TestCase):
         self.assertIs(type(Instrument.PHOENIX.title()), str)
         self.assertEqual(yaml.safe_dump({'interface': Instrument.PHOENIX.title()}),
                          "interface: Phoenix\n")
+
+
+class TestChopperStatus(unittest.TestCase):
+    def test_values_match_calibration_dict_keys(self):
+        self.assertEqual(ChopperStatus.ON, 'chopper_on')
+        self.assertEqual(ChopperStatus.OFF, 'chopper_off')
+
+    def test_members_index_dicts_keyed_by_plain_strings(self):
+        data = {'chopper_on': 1, 'chopper_off': 0}
+        self.assertEqual(data[ChopperStatus.ON], 1)
+        self.assertEqual(data[ChopperStatus.OFF], 0)
+
+    def test_from_flag(self):
+        self.assertIs(ChopperStatus.from_flag(1), ChopperStatus.ON)
+        self.assertIs(ChopperStatus.from_flag(0), ChopperStatus.OFF)
+        self.assertIs(ChopperStatus.from_flag(2), ChopperStatus.UNKNOWN)
+        self.assertIs(ChopperStatus.from_flag(None), ChopperStatus.UNKNOWN)
+
+    def test_from_flag_accepts_numpy_ints(self):
+        import numpy as np
+        self.assertIs(ChopperStatus.from_flag(np.uint8(1)), ChopperStatus.ON)
+        self.assertIs(ChopperStatus.from_flag(np.int32(0)), ChopperStatus.OFF)
+
+
+class TestCalibrationSource(unittest.TestCase):
+    def test_values_match_stored_setup_yaml(self):
+        self.assertEqual(CalibrationSource.XML, 'xml')
+        self.assertEqual(CalibrationSource.METRONIX_TXT, 'metronix_txt')
+        self.assertEqual(CalibrationSource.PHOENIX_JSON, 'phoenix_json')
+
+    def test_compares_equal_to_combo_box_text(self):
+        stored = yaml.safe_load("preferred_cal_file: metronix_txt\n")['preferred_cal_file']
+        self.assertEqual(stored, CalibrationSource.METRONIX_TXT)
 
 
 if __name__ == '__main__':

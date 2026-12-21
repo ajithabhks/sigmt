@@ -16,7 +16,7 @@ import sigmt.core.statistics as stats
 import sigmt.utils.utils as utils
 from sigmt.utils.metronix.calibration import MetronixCalibration
 from sigmt.utils.phoenix.calibration import PhoenixCalibration
-from sigmt.constants import DEFAULT_OVERLAP_PERCENT, METRES_PER_KILOMETRE, Instrument
+from sigmt.constants import DEFAULT_OVERLAP_PERCENT, METRES_PER_KILOMETRE, ChopperStatus, Instrument
 
 
 class BandAveraging:
@@ -291,12 +291,8 @@ class BandAveraging:
                         f"got {self.calibration_data_magnetic['instrument']}"
                     )
                 sensor_type = self.calibration_data_magnetic[channel]['sensor_type']
-                if self.calibration_data_magnetic[channel]['chopper_status'] == 1:
-                    chopper_status = "chopper_on"
-                elif self.calibration_data_magnetic[channel]['chopper_status'] == 0:
-                    chopper_status = "chopper_off"
-                else:
-                    chopper_status = None
+                chopper_status = ChopperStatus.from_flag(
+                    self.calibration_data_magnetic[channel]['chopper_status'])
                 calibration_data = self.calibration_data_magnetic[channel]['calibration_data'][
                     chopper_status]
                 calibration_object = MetronixCalibration(
