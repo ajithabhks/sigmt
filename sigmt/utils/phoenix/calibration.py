@@ -35,18 +35,30 @@ class PhoenixCalibration:
         self.calibration_data = calibration_data
         self.perform_calibration()
 
-    def perform_calibration(self):
+    def perform_calibration(
+            self,
+    ) -> None:
         """
-        Apply calibration
+        Calibrate nonzero FFT frequencies and set the DC component to zero.
+
+        :return: None
+        :rtype: NoneType
+
         """
         magnitude = np.array(self.calibration_data['magnitude'])
         phase = np.radians(self.calibration_data['phs_deg'])
         calibration = (magnitude * np.cos(phase)) + (1j * magnitude * np.sin(phase))
-        interp_func = scipy.interpolate.interp1d(
-            np.array(self.calibration_data['freq_Hz']),
-            calibration,
+        interpolate_response = scipy.interpolate.interp1d(
+            x=np.array(self.calibration_data['freq_Hz']),
+            y=calibration,
             kind='linear',
-            fill_value='extrapolate'
+            fill_value='extrapolate',
         )
-        cal_all_band = interp_func(self.fft_freqs)
-        self.calibrated_data = self.xfft / cal_all_band[:, np.newaxis]
+        # Calibrate only nonzero frequencies, leaving the DC component at zero.
+        non_dc_mask = self.fft_freqs != 0
+        frequency_response = interpolate_response(self.fft_freqs[non_dc_mask])
+        dtype = np.result_type(self.xfft, frequency_response)
+        self.calibrated_data = np.zeros_like(a=self.xfft, dtype=dtype)
+        self.calibrated_data[non_dc_mask] = (
+            self.xfft[non_dc_mask] / frequency_response[:, np.newaxis]
+        )
