@@ -35,7 +35,7 @@ from sigmt.gui.project_related.edit_project import EditProjectSetupDialog
 from sigmt.utils import utils
 from sigmt.utils.edi import edi_ops
 from sigmt.utils.phoenix import phoenix_utils
-from sigmt.constants import DEFAULT_OVERLAP_PERCENT, ProcessingMode
+from sigmt.constants import DEFAULT_OVERLAP_PERCENT, Instrument, ProcessingMode
 
 if hasattr(Qt, 'AA_EnableHighDpiScaling'):
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
@@ -136,7 +136,7 @@ class MainWindow(QMainWindow):
 
         self.remotesite = None
         #
-        self.interface = 'Phoenix'
+        self.interface = Instrument.PHOENIX.title()
         self.init_ui()
 
     def init_ui(self) -> None:
@@ -1287,7 +1287,7 @@ class MainWindow(QMainWindow):
                 calibrate_magnetic=True,
                 calibration_data_electric=self.calibration_data_electric,
                 calibration_data_magnetic=self.calibration_data_magnetic,
-                instrument='phoenix',
+                instrument=Instrument.PHOENIX,
                 apply_notch_filter=notch_filter_apply,
                 notch_frequency=self.procinfo['notch_frequency'],
                 process_mt=process_mt,
@@ -1383,7 +1383,7 @@ class MainWindow(QMainWindow):
                 calibrate_magnetic=True,
                 calibration_data_electric=self.calibration_data_electric,
                 calibration_data_magnetic=self.calibration_data_magnetic,
-                instrument='phoenix',
+                instrument=Instrument.PHOENIX,
                 apply_notch_filter=notch_filter_apply,
                 notch_frequency=self.procinfo['notch_frequency'],
                 process_mt=process_mt,

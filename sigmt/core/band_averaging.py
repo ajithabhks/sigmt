@@ -16,7 +16,7 @@ import sigmt.core.statistics as stats
 import sigmt.utils.utils as utils
 from sigmt.utils.metronix.calibration import MetronixCalibration
 from sigmt.utils.phoenix.calibration import PhoenixCalibration
-from sigmt.constants import DEFAULT_OVERLAP_PERCENT, METRES_PER_KILOMETRE
+from sigmt.constants import DEFAULT_OVERLAP_PERCENT, METRES_PER_KILOMETRE, Instrument
 
 
 class BandAveraging:
@@ -41,7 +41,7 @@ class BandAveraging:
             apply_notch_filter: bool = False,
             target_frequency_table_type: Optional[
                 Literal['default', 'metronix', 'explicit']] = 'default',
-            instrument: Optional[Literal['metronix', 'phoenix']] = None,
+            instrument: Optional[Instrument | str] = None,
             notch_frequency: Optional[float] = None,
             notch_harmonics: Optional[int] = None,
             process_mt: bool = True,
@@ -198,7 +198,7 @@ class BandAveraging:
         self.process_mt = process_mt
         self.process_tipper = process_tipper
         self.target_frequency_table_type = target_frequency_table_type
-        self.instrument = instrument
+        self.instrument = Instrument(instrument) if instrument is not None else None
 
         # Class related attributes
         self.channels = None
@@ -284,10 +284,10 @@ class BandAveraging:
         # Create a list mag channels out of desired elements if existing in self.channels
         magnetic_channels = [element for element in desired_elements if element in self.channels]
         for channel in magnetic_channels:
-            if self.instrument == 'metronix':
-                if not self.calibration_data_magnetic['instrument'] == 'metronix':
+            if self.instrument == Instrument.METRONIX:
+                if Instrument(self.calibration_data_magnetic['instrument']) != Instrument.METRONIX:
                     raise ValueError(
-                        f"Calibration data instrument mismatch: expected 'metronix', "
+                        f"Calibration data instrument mismatch: expected '{Instrument.METRONIX.lower()}', "
                         f"got {self.calibration_data_magnetic['instrument']}"
                     )
                 sensor_type = self.calibration_data_magnetic[channel]['sensor_type']
@@ -307,7 +307,7 @@ class BandAveraging:
                     calibration_data=calibration_data
                 )
                 self.spectra[channel] = calibration_object.calibrated_data
-            elif self.instrument == 'phoenix':
+            elif self.instrument == Instrument.PHOENIX:
                 calibration_data = self.calibration_data_magnetic[channel]['calibration_data']
                 calibration_object = PhoenixCalibration(
                     xfft=self.spectra[channel],

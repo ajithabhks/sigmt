@@ -12,6 +12,7 @@ from typing import List, Set, Dict, Optional, Any, Tuple
 
 import numpy as np
 
+from sigmt.constants import Instrument
 from sigmt.utils import utils
 from sigmt.utils.phoenix import phoenix_readers
 
@@ -529,7 +530,7 @@ def prepare_calibration_data_magnetic(
             raise ValueError(f"Bad channel map/index while resolving serial for {key}.") from e
 
     calibration_data_magnetic: Dict[str, Any] = {
-        "instrument": "phoenix",
+        "instrument": Instrument.PHOENIX,
         "hx": {"calibration_data": _extract_chan_cal(
             _serial_from(local_recmeta_data, local_channel_map, "H1"))},
         "hy": {"calibration_data": _extract_chan_cal(
