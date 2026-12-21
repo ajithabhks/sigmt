@@ -102,7 +102,8 @@ class MetronixCalibration:
             theoretical_sensitivity: float,
     ) -> None:
         """
-        Apply measured and, when the chopper is on, theoretical calibration responses.
+        Apply measured calibration responses, using theoretical responses below
+        the cutoff frequency when the chopper is on. Exclude the DC component.
 
         :param theoretical_cutoff: Frequency below which the theoretical response is used, in Hz.
         :type theoretical_cutoff: float
