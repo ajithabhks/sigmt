@@ -131,19 +131,23 @@ class MetronixCalibration:
             kind='linear',
             fill_value='extrapolate',
         )
-        frequency_response = interpolate_response(self.fft_freqs)
+        non_dc_mask = self.fft_freqs != 0
+        non_dc_frequencies = self.fft_freqs[non_dc_mask]
+        frequency_response = interpolate_response(non_dc_frequencies)
 
         if self.chopper_status == 'chopper_on':
-            low_frequency_mask = self.fft_freqs < theoretical_cutoff
-            low_frequencies = self.fft_freqs[low_frequency_mask]
+            low_frequency_mask = non_dc_frequencies < theoretical_cutoff
+            low_frequencies = non_dc_frequencies[low_frequency_mask]
             theoretical_magnitude = theoretical_sensitivity * low_frequencies
             theoretical_phase = np.arctan2(phase_constant, low_frequencies)
             frequency_response[low_frequency_mask] = (
                 theoretical_magnitude * np.cos(theoretical_phase)
                 + 1j * theoretical_magnitude * np.sin(theoretical_phase)
             ) * 1000
-            # Preserve the existing DC response convention without modifying nonzero bins.
-            frequency_response[self.fft_freqs == 0] = 1 + 1j
 
-        # Apply the same response to every time window at each frequency.
-        self.calibrated_data = self.xfft / frequency_response[:, np.newaxis]
+        # Calibrate only nonzero frequencies, leaving the DC component at zero.
+        dtype = np.result_type(self.xfft, frequency_response)
+        self.calibrated_data = np.zeros_like(a=self.xfft, dtype=dtype)
+        self.calibrated_data[non_dc_mask] = (
+            self.xfft[non_dc_mask] / frequency_response[:, np.newaxis]
+        )

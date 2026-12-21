@@ -16,6 +16,7 @@ if project_root not in sys.path:
 
 from sigmt.utils.metronix.cal_from_metronix_txt import read_calibration_metronix_txt
 from sigmt.utils.metronix.calibration import MetronixCalibration
+from sigmt.core.statistics import parzen
 
 
 class MetronixCalibrationTests(unittest.TestCase):
@@ -88,9 +89,9 @@ class MetronixCalibrationTests(unittest.TestCase):
                     theoretical_response = 1000 * sensitivity * low_frequencies * np.exp(
                         1j * np.arctan2(phase_constant, low_frequencies)
                     )
-                    fft_freqs = np.concatenate(([0.0], low_frequencies, fft_freqs))
+                    fft_freqs = np.concatenate((low_frequencies, fft_freqs))
                     expected_response = np.concatenate(
-                        ([1 + 1j], theoretical_response, expected_response)
+                        (theoretical_response, expected_response)
                     )
 
                 # Generate two windows of spectra with known complex magnetic field values.
@@ -118,7 +119,7 @@ class MetronixCalibrationTests(unittest.TestCase):
                         if sensor_type == sensor_types[-1]:
                             actual_response = xfft[:, 0] / calibration.calibrated_data[:, 0]
                             if chopper_status == 'chopper_on':
-                                low_response = actual_response[1:low_frequencies.size + 1]
+                                low_response = actual_response[:low_frequencies.size]
                                 magnitude_axis.loglog(
                                     low_frequencies,
                                     np.abs(low_response) / (1000 * low_frequencies),
@@ -160,6 +161,48 @@ class MetronixCalibrationTests(unittest.TestCase):
         figure.savefig(fname=output_path, dpi=150, facecolor='white')
         self.assertTrue(output_path.is_file())
         print(f'Calibration response figure: {output_path}')
+
+    def test_zero_dc_response(
+            self,
+    ) -> None:
+        """
+        Verify that a zero DC response does not contaminate band-averaged spectra.
+
+        :return: None
+        :rtype: NoneType
+
+        """
+        fft_freqs = np.array([0.0, 1.0, 1.5, 2.0])
+        xfft = np.full((fft_freqs.size, 2), 2 + 4j)
+        # This synthetic response extrapolates to exactly zero at DC.
+        calibration_data = np.array([[1.0, 0.2, 0.0], [2.0, 0.2, 0.0]])
+        expected_response = np.array([200.0, 300.0, 400.0])
+
+        for sensor_type in ('MFS06', 'MFS06e', 'MFS07e'):
+            for chopper_status in ('chopper_on', 'chopper_off'):
+                with self.subTest(sensor_type=sensor_type, chopper_status=chopper_status):
+                    with np.errstate(divide='raise', invalid='raise'):
+                        calibrated_data = MetronixCalibration(
+                            xfft=xfft,
+                            fft_freqs=fft_freqs,
+                            sensor_type=sensor_type,
+                            chopper_status=chopper_status,
+                            calibration_data=calibration_data,
+                        ).calibrated_data
+                        np.testing.assert_array_equal(
+                            actual=calibrated_data[0], desired=np.zeros(2),
+                        )
+                        np.testing.assert_allclose(
+                            actual=calibrated_data[1:],
+                            desired=xfft[1:] / expected_response[:, np.newaxis],
+                        )
+                        weights = parzen(f=fft_freqs, ft=1.0, cr=0.4)
+                        averaged_spectrum = np.sum(calibrated_data * weights, axis=0) / np.sum(
+                            weights,
+                        )
+                        np.testing.assert_allclose(
+                            actual=averaged_spectrum, desired=np.full(2, (2 + 4j) / 200),
+                        )
 
 
 if __name__ == '__main__':
