@@ -4,6 +4,7 @@ Design of the GUI for project creation
 from typing import Any, Dict
 
 from PyQt5.QtWidgets import QLabel, QDialog, QLineEdit, QVBoxLayout, QDialogButtonBox, QComboBox
+from sigmt.constants import ProcessingMode
 
 
 class ProjectSetupDialog(QDialog):
@@ -30,10 +31,10 @@ class ProjectSetupDialog(QDialog):
         self.acquired_by_company = QLineEdit('XYZ Organization')
         #
         self.processing_mode = QComboBox()
-        self.processing_mode.addItem('MT + Tipper')
-        self.processing_mode.addItem('MT Only')
+        self.processing_mode.addItem(ProcessingMode.MT_TIPPER.value)
+        self.processing_mode.addItem(ProcessingMode.MT_ONLY.value)
         # TODO: Support use of tipper only in future
-        # self.processing_mode.addItem('Tipper Only')
+        # self.processing_mode.addItem(ProcessingMode.TIPPER_ONLY.value)
 
         self.frequencies_per_decade = QLineEdit('12')
 

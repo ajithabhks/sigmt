@@ -8,6 +8,7 @@ import xarray as xr
 from sklearn.covariance import MinCovDet
 
 import sigmt.core.statistics as stats
+from sigmt.constants import ProcessingMode
 
 
 class RobustEstimation:
@@ -67,11 +68,11 @@ class RobustEstimation:
         :rtype: NoneType
 
         """
-        if self.processing_mode == "MT + Tipper":
+        if self.processing_mode == ProcessingMode.MT_TIPPER:
             self.output_channels = ['ex', 'ey', 'hz']
-        elif self.processing_mode == "MT Only":
+        elif self.processing_mode == ProcessingMode.MT_ONLY:
             self.output_channels = ['ex', 'ey']
-        elif self.processing_mode == "Tipper Only":
+        elif self.processing_mode == ProcessingMode.TIPPER_ONLY:
             self.output_channels = ['hz']
 
     def get_estimate_and_variance(self) -> None:
@@ -180,7 +181,7 @@ class RobustEstimation:
         :rtype: NoneType
 
         """
-        if not self.processing_mode == "Tipper Only":
+        if not self.processing_mode == ProcessingMode.TIPPER_ONLY:
             if self.channel == 'ex':
                 self.filtered_dataset['selection_array_ex'] = (
                         self.filtered_dataset['ex_selection_coh'] * self.filtered_dataset[
@@ -224,7 +225,7 @@ class RobustEstimation:
                             self.filtered_dataset['selection_array_ey'],
                             dtype=bool)
 
-        if not self.processing_mode == "MT Only":
+        if not self.processing_mode == ProcessingMode.MT_ONLY:
             if self.channel == 'hz':
                 self.filtered_dataset['selection_array_hz'] = (
                         self.filtered_dataset['hz_selection_coh'] * self.filtered_dataset[

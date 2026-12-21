@@ -15,6 +15,7 @@ import xarray as xr
 from PyQt5.QtWidgets import QMessageBox
 
 from sigmt.utils.metronix import cal_from_xml
+from sigmt.constants import ProcessingMode
 
 
 def loadsites(project_dir: str) -> list:
@@ -138,10 +139,10 @@ def read_ts(meas_path: str, project_setup: dict) -> tuple:
         header_info['duration'] = duration  # Saves duration just for information
         header[header_info['ch_type']] = header_info
         # Creates xarray
-        if project_setup['processing_mode'] == 'MT + Tipper':
+        if project_setup['processing_mode'] == ProcessingMode.MT_TIPPER:
             if header_info['ch_type'] in ['ex', 'ey', 'hx', 'hy', 'hz']:
                 ts[header_info['ch_type']] = xr.DataArray(ts_data, coords={'time': time_index}, dims=['time'])
-        elif project_setup['processing_mode'] == 'MT Only':
+        elif project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
             if header_info['ch_type'] in ['ex', 'ey', 'hx', 'hy']:
                 ts[header_info['ch_type']] = xr.DataArray(ts_data, coords={'time': time_index}, dims=['time'])
     return header, ts

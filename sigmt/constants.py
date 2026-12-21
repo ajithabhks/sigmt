@@ -4,6 +4,8 @@ Shared named constants for SigMT.
 Keep values here instead of repeating inline literals across the code base.
 """
 
+from enum import Enum
+
 # --- Unit conversions -------------------------------------------------------
 METRES_PER_KILOMETRE = 1000
 MILLIVOLTS_PER_VOLT = 1000
@@ -19,3 +21,16 @@ CENTIMETRES_PER_METRE = 100
 # --- Processing defaults ----------------------------------------------------
 # Percentage of overlap between consecutive time windows.
 DEFAULT_OVERLAP_PERCENT = 50
+
+
+class ProcessingMode(str, Enum):
+    """
+    Which MT responses a project processes.
+
+    Members are ``str`` subclasses whose values match what older ``setup.yaml``
+    files already store, so they compare equal to the plain strings.
+    """
+
+    MT_TIPPER = 'MT + Tipper'
+    MT_ONLY = 'MT Only'
+    TIPPER_ONLY = 'Tipper Only'

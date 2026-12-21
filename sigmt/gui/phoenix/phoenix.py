@@ -35,7 +35,7 @@ from sigmt.gui.project_related.edit_project import EditProjectSetupDialog
 from sigmt.utils import utils
 from sigmt.utils.edi import edi_ops
 from sigmt.utils.phoenix import phoenix_utils
-from sigmt.constants import DEFAULT_OVERLAP_PERCENT
+from sigmt.constants import DEFAULT_OVERLAP_PERCENT, ProcessingMode
 
 if hasattr(Qt, 'AA_EnableHighDpiScaling'):
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
@@ -1212,7 +1212,7 @@ class MainWindow(QMainWindow):
                 ('time_window', 'frequency'), dstools.cohex(self.bandavg_dataset))
             self.bandavg_dataset['coh_ey'] = (
                 ('time_window', 'frequency'), dstools.cohey(self.bandavg_dataset))
-            if not self.project_setup['processing_mode'] == "MT Only":
+            if not self.project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
                 self.bandavg_dataset['coh_hz'] = (
                     ('time_window', 'frequency'), dstools.cohhz(self.bandavg_dataset))
             self.bandavg_dataset['alpha_h'], self.bandavg_dataset[
@@ -1258,10 +1258,10 @@ class MainWindow(QMainWindow):
                 notch_filter_apply = False
 
             # TODO: Replace this with a better strategy later
-            if self.procinfo['processing_mode'] == 'MT + Tipper':
+            if self.procinfo['processing_mode'] == ProcessingMode.MT_TIPPER:
                 process_mt = True
                 process_tipper = True
-            elif self.procinfo['processing_mode'] == 'MT Only':
+            elif self.procinfo['processing_mode'] == ProcessingMode.MT_ONLY:
                 process_mt = True
                 process_tipper = False
             else:
@@ -1354,10 +1354,10 @@ class MainWindow(QMainWindow):
                 notch_filter_apply = False
 
             # TODO: Replace this with a better strategy later
-            if self.procinfo['processing_mode'] == 'MT + Tipper':
+            if self.procinfo['processing_mode'] == ProcessingMode.MT_TIPPER:
                 process_mt = True
                 process_tipper = True
-            elif self.procinfo['processing_mode'] == 'MT Only':
+            elif self.procinfo['processing_mode'] == ProcessingMode.MT_ONLY:
                 process_mt = True
                 process_tipper = False
             else:
@@ -1460,9 +1460,9 @@ class MainWindow(QMainWindow):
             output_channels = None
             coh_thresh = float(self.coherency_threshold_edit.text())
             min_percent = float(self.minimum_data_edit.text())
-            if self.project_setup['processing_mode'] == "MT + Tipper":
+            if self.project_setup['processing_mode'] == ProcessingMode.MT_TIPPER:
                 output_channels = ['ex', 'ey', 'hz']
-            elif self.project_setup['processing_mode'] == "MT Only":
+            elif self.project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
                 output_channels = ['ex', 'ey']
             self.bandavg_dataset = pds.perform_coh_thresh(self.bandavg_dataset, coh_thresh,
                                                           min_percent,
@@ -1557,7 +1557,7 @@ class MainWindow(QMainWindow):
 
         """
         if self.project_setup:
-            if not self.project_setup['processing_mode'] == "MT Only":
+            if not self.project_setup['processing_mode'] == ProcessingMode.MT_ONLY:
                 plots.plot_tipper(self.estimates, self.procinfo)
 
     def plot_coherency(self) -> None:
