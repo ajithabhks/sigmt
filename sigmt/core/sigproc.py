@@ -63,8 +63,8 @@ def notch_filter_sos(
 def do_fft(
         ts: np.ndarray,
         fs: float,
-        fft_length: int
-) -> tuple:
+        fft_length: int,
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Function to perform FFT.
 
@@ -74,15 +74,13 @@ def do_fft(
     :type fs: float
     :param fft_length: FFT length
     :type fft_length: int
-    :return: Tuple of f[np.ndarray: shape n,1], xfft[np.ndarray: shape n,n]
-    :rtype: tuple
+    :return: Frequency bins (fft_length // 2,) and FFT spectra (fft_length // 2, windows).
+    :rtype: tuple[np.ndarray, np.ndarray]
 
     """
-    w = np.hanning(fft_length).reshape(-1, 1)
-    fft_value = np.fft.fft(ts * w, fft_length, axis=0)
-    xfft = np.asarray(fft_value[0:int(fft_length / 2), :])
-    fline = np.asarray([np.linspace(0, int(fft_length / 2), num=int(fft_length / 2), dtype=int)])
-    f = np.asarray(fline * fs / fft_length).T
-    f = f[:, 0]
+    w = np.hanning(M=fft_length).reshape(-1, 1)
+    fft_value = np.fft.fft(a=ts * w, n=fft_length, axis=0)
+    xfft = fft_value[:fft_length // 2, :]
+    f = np.fft.fftfreq(n=fft_length, d=1.0 / fs)[:fft_length // 2]
 
     return f, xfft
