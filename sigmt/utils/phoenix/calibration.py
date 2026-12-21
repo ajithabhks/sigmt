@@ -47,7 +47,7 @@ class PhoenixCalibration:
         """
         magnitude = np.array(self.calibration_data['magnitude'])
         phase = np.radians(self.calibration_data['phs_deg'])
-        calibration = (magnitude * np.cos(phase)) + (1j * magnitude * np.sin(phase))
+        calibration = magnitude * np.exp(1j * phase)
         interpolate_response = scipy.interpolate.interp1d(
             x=np.array(self.calibration_data['freq_Hz']),
             y=calibration,

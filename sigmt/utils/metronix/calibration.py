@@ -120,10 +120,8 @@ class MetronixCalibration:
         calibration_frequencies = self.calibration_data[:, 0]
         measured_magnitude = calibration_frequencies * self.calibration_data[:, 1]
         measured_phase = np.radians(self.calibration_data[:, 2])
-        measured_response = (
-            measured_magnitude * np.cos(measured_phase)
-            + 1j * measured_magnitude * np.sin(measured_phase)
-        ) * 1000
+        # Convert V/nT to mV/nT to match the FFT input in mV.
+        measured_response = measured_magnitude * np.exp(1j * measured_phase) * 1000
 
         interpolate_response = scipy.interpolate.interp1d(
             x=calibration_frequencies,
@@ -140,10 +138,10 @@ class MetronixCalibration:
             low_frequencies = non_dc_frequencies[low_frequency_mask]
             theoretical_magnitude = theoretical_sensitivity * low_frequencies
             theoretical_phase = np.arctan2(phase_constant, low_frequencies)
+            # Convert V/nT to mV/nT to match the FFT input in mV.
             frequency_response[low_frequency_mask] = (
-                theoretical_magnitude * np.cos(theoretical_phase)
-                + 1j * theoretical_magnitude * np.sin(theoretical_phase)
-            ) * 1000
+                theoretical_magnitude * np.exp(1j * theoretical_phase) * 1000
+            )
 
         # Calibrate only nonzero frequencies, leaving the DC component at zero.
         dtype = np.result_type(self.xfft, frequency_response)
